@@ -22,7 +22,7 @@ flowchart LR
 ```
 ````
 
-![Docs with diagrams go through sphinx-build to an HTML site and a PDF manual.](https://raw.githubusercontent.com/InqiML/sphinxext-kroki/main/images/docs-pipeline-18971bac6978.png)
+![Docs with diagrams go through sphinx-build to an HTML site and a PDF manual.](https://raw.githubusercontent.com/InqiMe/sphinxext-kroki/main/images/docs-pipeline-18971bac6978.png)
 
 Kroki draws Mermaid diagrams on a transparent background, so dark arrows would disappear on a dark page. The
 `%%{init}%%` line at the top makes them grey.
@@ -40,7 +40,7 @@ Kroki draws Mermaid diagrams on a transparent background, so dark arrows would d
 ```
 ````
 
-![The HTML build asks the Kroki server for SVG, and the LaTeX build asks it for PDF.](https://raw.githubusercontent.com/InqiML/sphinxext-kroki/main/images/builder-formats-c0c4f53acdd1.svg)
+![The HTML build asks the Kroki server for SVG, and the LaTeX build asks it for PDF.](https://raw.githubusercontent.com/InqiMe/sphinxext-kroki/main/images/builder-formats-c0c4f53acdd1.svg)
 
 ## Getting started
 
@@ -79,7 +79,7 @@ And in reStructuredText:
 
 Both draw this:
 
-![Node a points to node b.](https://raw.githubusercontent.com/InqiML/sphinxext-kroki/main/images/quick-start-0e2fa974fba5.svg)
+![Node a points to node b.](https://raw.githubusercontent.com/InqiMe/sphinxext-kroki/main/images/quick-start-0e2fa974fba5.svg)
 
 Then build your docs as usual, for example with `sphinx-build -M html docs docs/_build`. The build needs to reach the
 Kroki server for every diagram that isn't in the cache yet.
@@ -314,4 +314,4 @@ its diagram source. To lint, run `ruff check .` and `ruff format --check .`.
 
 ## Licence
 
-MIT. See [LICENSE](https://github.com/InqiML/sphinxext-kroki/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/InqiMe/sphinxext-kroki/blob/main/LICENSE).

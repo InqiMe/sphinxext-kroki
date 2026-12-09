@@ -30,8 +30,8 @@ PROSE = " ".join(README.split())
 
 That way a sentence matches even where the README breaks it across lines.
 """
-REPOSITORY = "https://github.com/InqiML/sphinxext-kroki/blob/main/"
-RAW = "https://raw.githubusercontent.com/InqiML/sphinxext-kroki/main/"
+REPOSITORY = "https://github.com/InqiMe/sphinxext-kroki/blob/main/"
+RAW = "https://raw.githubusercontent.com/InqiMe/sphinxext-kroki/main/"
 """PyPI shows the README too, so it links to the repository's files by these absolute prefixes."""
 FORMATS = ("svg", "png", "pdf", "jpeg")
 
