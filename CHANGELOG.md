@@ -5,6 +5,7 @@
 - The `kroki` directive takes the diagram type as its argument, and the diagram source inline or in `:file:`. Its
   other options are `:alt:`, `:caption:`, `:width:`, `:height:`, `:align:` and `:class:`.
 - Each builder gets the first output format it accepts that Kroki offers for the diagram type.
+- `kroki_url` sets the Kroki server, which is `https://kroki.io` by default.
 - `kroki_html_fallback_formats` writes a `<picture>` with a PNG or JPEG fallback in HTML builders.
 - `kroki_cache_dir` moves the cache to a directory of your choice, so images committed beside the pages build
   offline.
