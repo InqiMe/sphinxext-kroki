@@ -279,5 +279,8 @@ def test_the_readme_requirements_match_pyproject():
     assert project["project"]["requires-python"] == f">={python}"
     [(lowest, below)] = re.findall(r"^- Sphinx (\S+) or later, below (\S+)$", README, re.M)
     assert project["project"]["dependencies"] == [f"sphinx>={lowest},<{below}"]
+    # "Getting started" names the same versions, so that a reader sees them before installing.
+    sentence = r"needs Python (\S+) or later and Sphinx (\S+) or later, below (\S+)\. Install"
+    assert re.findall(sentence, PROSE) == [(python, lowest, below)]
     [myst] = re.findall(r"^- myst-parser for MyST pages; the tests use (\S+)$", README, re.M)
     assert f"myst-parser=={myst}" in project["dependency-groups"]["dev"]

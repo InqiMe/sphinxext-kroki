@@ -44,7 +44,7 @@ Kroki draws Mermaid diagrams on a transparent background, so dark arrows would d
 
 ## Getting started
 
-Install the package with pip:
+The extension needs Python 3.13 or later and Sphinx 9.2 or later, below 10. Install it with pip:
 
 ```bash
 pip install sphinxext-kroki
