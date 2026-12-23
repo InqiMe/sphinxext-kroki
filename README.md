@@ -275,8 +275,8 @@ kroki_url = "http://localhost:8000"
 ```
 
 For a single build, you can pass `-D kroki_url=http://localhost:8000` to `sphinx-build` instead. The `yuzutech/kroki`
-container draws PlantUML, Graphviz and many other types on its own. Mermaid, BPMN and Excalidraw need companion
-containers, which Kroki's [install guide](https://docs.kroki.io/kroki/setup/install/) describes.
+container draws PlantUML, Graphviz and many other types on its own. Mermaid, BPMN, Excalidraw and diagrams.net need
+companion containers, which Kroki's [install guide](https://docs.kroki.io/kroki/setup/install/) describes.
 
 The Kroki server also controls what's inside each image. Scripts in an SVG don't run when the SVG is shown in a page.
 But a reader who opens the SVG file itself runs them in your docs' origin. Sphinx links a sized image to its file, and
