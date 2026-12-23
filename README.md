@@ -210,9 +210,14 @@ one `singlehtml` build works for both the site and the export. PlantUML's SVG wo
 fallback must be `png` or `jpeg`, and Kroki must offer it for the diagram type. So a type that Kroki only draws as
 SVG, such as Excalidraw, can't have one.
 
-Excalidraw draws its labels in its own hand-drawn font, Virgil. The SVG embeds the font, but LibreOffice only uses
-Virgil when it's installed as a system font. The font file's family name is `Virgil 3 YOFF`, so fontconfig also needs
-an alias, for example in `/etc/fonts/local.conf`:
+Excalidraw draws hand-drawn text in a font of its own: Excalifont in current drawings (`"fontFamily": 5` in the file)
+and Virgil in older ones (`"fontFamily": 1`). The SVG embeds the font, but LibreOffice only uses it when it's installed
+as a system font. Excalidraw serves both fonts as WOFF2 files,
+[Excalifont](https://excalidraw.nyc3.cdn.digitaloceanspaces.com/fonts/Excalifont-Regular.woff2) and
+[Virgil](https://excalidraw.nyc3.cdn.digitaloceanspaces.com/fonts/Virgil.woff2). LibreOffice 25.2 doesn't use an
+installed WOFF2 file, so convert each one to TTF first, for example with `woff2_decompress`. Excalifont then needs
+nothing else. The Virgil file's family name is `Virgil 3 YOFF`, so fontconfig also needs an alias, for example in
+`/etc/fonts/local.conf`:
 
 ```xml
 <?xml version="1.0"?>
@@ -225,7 +230,7 @@ an alias, for example in `/etc/fonts/local.conf`:
 </fontconfig>
 ```
 
-With the alias in place, `fc-match Virgil` finds the Virgil font file.
+With both fonts installed and the alias in place, `fc-match Excalifont` and `fc-match Virgil` find the two files.
 
 ## Using it without Sphinx
 
