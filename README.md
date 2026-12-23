@@ -177,7 +177,7 @@ on that list that Kroki can draw for its type. For three common types, that work
 | `text`, `man`, `gettext`, `linkcheck` | source | source | source |
 
 "error" means the build stops at that diagram. "source" means the builder shows the diagram source as a code block,
-and no Kroki server is called. Third-party builders that don't support images, such as sphinx-markdown-builder's
+and no Kroki server is called. Third-party builders that declare no image formats, such as sphinx-markdown-builder's
 `markdown`, do the same.
 
 Kroki v0.37.1 offers these formats:
