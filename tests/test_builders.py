@@ -70,7 +70,7 @@ def test_latex_cannot_take_an_svg_only_type(build, tmp_path):
 
     assert str(caught.value) == (
         "index.rst:1: The latex builder accepts application/pdf, image/png, image/jpeg, "
-        "and Kroki renders excalidraw only as svg."
+        "but Kroki renders excalidraw only as svg."
     )
 
 

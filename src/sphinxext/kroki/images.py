@@ -109,7 +109,7 @@ def _replacement(app: Sphinx, node: diagram, docname: str) -> nodes.Element:
             app,
             node,
             f"The {app.builder.name} builder accepts {', '.join(accepted)}, "
-            f"and Kroki renders {diagram_type} only as {offered}.",
+            f"but Kroki renders {diagram_type} only as {offered}.",
         )
     path = _rendered(app, node, docname, output_format)
     fallback = None
