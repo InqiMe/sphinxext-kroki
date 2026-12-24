@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -12,7 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from conftest import KEY, PICTURE, REST_CONF, write_project
+from conftest import KEY, PICTURE, REST_CONF, Answer, write_project
 from sphinx.errors import ConfigError
 from sphinx.testing.util import SphinxTestApp
 
@@ -195,6 +196,36 @@ def test_the_readme_names_where_sphinx_build_keeps_the_cache(kroki, tmp_path, fl
 
     assert result.returncode == 0, result.stderr
     assert [path.suffix for path in Path(f"{out}{below}").iterdir()] == [".svg"]
+
+
+def test_the_readme_cache_instructions_match_sphinx_build(kroki, tmp_path):
+    assert "With `-M`, all builders share it." in PROSE
+    assert "With `-b`, builders that write to different output directories don't." in PROSE
+    [flag] = re.findall(r"delete it and build with `(-[a-z])`\.", PROSE)
+    page = ".. kroki:: mermaid\n   :alt: A flow.\n\n   graph TD; A-->B\n"
+    srcdir = write_project(tmp_path / "src", REST_CONF, {"index.rst": page})
+    made = tmp_path / "made"
+
+    def requests(*arguments) -> int:
+        """Run sphinx-build and return how many requests it sent to the server."""
+        before = len(kroki.requests)
+        command = [sys.executable, "-m", "sphinx", *map(str, arguments), "-q"]
+        subprocess.run([*command, "-D", f"kroki_url={kroki.url}"], check=True)
+        return len(kroki.requests) - before
+
+    assert requests("-M", "html", srcdir, made) == 1
+    assert requests("-M", "dirhtml", srcdir, made) == 0
+    assert requests("-b", "html", srcdir, tmp_path / "html") == 1
+    assert requests("-b", "dirhtml", srcdir, tmp_path / "dirhtml") == 1
+    # The flag alone draws nothing again, so the README's deletion is needed.
+    assert requests("-M", "html", srcdir, made, flag) == 0
+    changed = b'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'
+    kroki.answer("/mermaid/svg", Answer(200, "image/svg+xml", changed))
+    shutil.rmtree(made / "doctrees" / "kroki")
+    assert requests("-M", "html", srcdir, made, flag) == 1
+    # A request alone doesn't show that the new image replaced the old one in the output.
+    [image] = (made / "html" / "_images").iterdir()
+    assert image.read_bytes() == changed
 
 
 def test_the_readme_options_match_the_directive(build, tmp_path):

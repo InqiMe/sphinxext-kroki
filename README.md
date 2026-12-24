@@ -139,9 +139,13 @@ By default, the extension keeps its images in a `kroki` directory inside Sphinx'
 `<output directory>/.doctrees/kroki`.
 
 Each file's name is a hash of the server's address, the diagram type, the format and the diagram source. A later build
-reuses the file without asking the server, and so does any other builder that needs the same format. Nothing ever
-removes old files from the cache, and you can always delete it safely. Delete it when you want every diagram drawn
-again, for example after the Kroki server has been upgraded.
+reuses the file without asking the server, and so does another builder that shares the cache and needs the same format.
+With `-M`, all builders share it. With `-b`, builders that write to different output directories don't. A
+`kroki_cache_dir` is shared by every builder.
+
+The extension never removes old files from the cache, but `make clean` deletes the default cache. You can always delete
+the cache safely. To have every diagram drawn again, for example after the Kroki server has been upgraded, delete it and
+build with `-a`.
 
 ## Building offline
 
@@ -250,9 +254,9 @@ couldn't be saved in the cache. `render()` sends its own `User-Agent`, because k
 
 ## Privacy and security
 
-The default server, the public `https://kroki.io`, receives the source of every diagram in your docs. Each diagram
-source is sent once per format, whenever its image isn't in the cache. If your diagrams hold anything you wouldn't
-publish, run your own Kroki server, for example with Docker:
+The default server is the public `https://kroki.io`. Whenever a build needs an image that isn't in the cache, it sends
+that diagram's source to the server. If your diagrams hold anything you wouldn't publish, run your own Kroki server, for
+example with Docker:
 
 ```bash
 docker run -d -p 8000:8000 yuzutech/kroki
