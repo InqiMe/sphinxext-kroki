@@ -278,18 +278,20 @@ Keep that header to `_images/`, because on the whole site it would also block Sp
 
 [sphinxcontrib-kroki](https://pypi.org/project/sphinxcontrib-kroki/) does the same job, but its last release, 1.3.0,
 came out in November 2021. It writes each download straight into its cache, so a download that gets cut off stays
-cached. Its requests have no timeout. A mistake in a diagram, such as a missing file, only becomes a warning, and the
-page builds without the diagram. The image loses its `:class:`, and its alt text is the whole diagram source. The
-package imports `pkg_resources`, which setuptools hasn't shipped since 82.0.0. And each diagram gets one format, set
-by `kroki_output_format` or `:format:`, not by the builder.
+cached. Its requests have no timeout. A missing diagram file only becomes a warning, and the page builds without the
+diagram. On Sphinx 9.2, a diagram that the server refuses ends the build with a `SkipNode` traceback. Each image's alt
+text is the whole diagram source. The package imports `pkg_resources`, which setuptools hasn't shipped since 82.0.0.
+And each diagram gets one format, set by `kroki_output_format`, `:format:` or an argument of the directive, not by the
+builder.
 
-The 2026 fork [sphinx-kroki](https://pypi.org/project/sphinx-kroki/) fixes the cache, the timeout, `:class:` and the
-import. Its alt text is still the diagram source, though, and the builder still doesn't choose the format.
+Version 0.3.0 of the 2026 fork [sphinx-kroki](https://pypi.org/project/sphinx-kroki/) fixes the cache, the timeout,
+the traceback and the import. A diagram that the server refuses only becomes a warning there, its alt text is still the
+diagram source, and the builder still doesn't choose the format.
 
 Both have features that this extension doesn't. They take a format in `:format:` or `kroki_output_format`, Kroki's
 diagram options as YAML in `:options:`, and the diagram type from a file's extension. They also declare support for
-older versions: Python 3.6 or later for 1.3.0, Python 3.9 or later for the fork, and no minimum Sphinx. This
-extension needs Python 3.13 and Sphinx 9.2.
+older versions: Python 3.6 or later and no minimum Sphinx for 1.3.0, and Python 3.11 or later and Sphinx 7.4 or later
+for the fork. This extension needs Python 3.13 and Sphinx 9.2.
 
 ## Development
 
