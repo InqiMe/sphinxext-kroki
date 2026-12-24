@@ -11,6 +11,9 @@ The images are cached, so the Kroki server only draws the diagrams that aren't i
 diagram's source always shows in the next build. If a diagram can't be drawn, the build stops and tells you the page and
 line.
 
+The extension needs Python 3.13 or later and Sphinx 9.2 or later, below 10. Install it with
+`pip install sphinxext-kroki`.
+
 Here are two examples. Each image is what kroki.io draws from the diagram source above it.
 
 ````markdown
@@ -59,6 +62,8 @@ Then add it to `extensions` in your `conf.py`. If you write pages in MyST Markdo
 ```python
 extensions = ["myst_parser", "sphinxext.kroki"]
 ```
+
+Pages in reStructuredText need only `"sphinxext.kroki"` in that list.
 
 A diagram is a `kroki` directive with the diagram type as its argument. Every diagram needs `:alt:` text or a
 `:caption:`. After the options, leave a blank line and write the diagram source. In MyST Markdown, it looks like this:
