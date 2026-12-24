@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    # The range of Sphinx says what users may install, so only a person changes it.
+    allow:
+      - dependency-type: development
+    groups:
+      python-tools:
+        patterns: ["*"]
