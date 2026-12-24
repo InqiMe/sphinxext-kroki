@@ -1,8 +1,9 @@
-"""Check three things about the GitHub workflows.
+"""Check four things about the GitHub workflows.
 
 Every line with ``uses:`` pins an action to a commit and names its version. Every workflow asks for
 read rights at its top level, and each job has exactly the rights listed here. The ``run:`` lines of
-the check workflow are the README's commands, apart from the install.
+the check workflow are the README's commands, apart from the install. In the release workflow,
+``pypi`` needs ``check``, and every download of an artifact names the ID that the build gave it.
 """
 
 from __future__ import annotations
@@ -21,6 +22,12 @@ PINNED = re.compile(r"\s*(?:- )?uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\
 # read rights of the top level.
 JOB_RIGHTS = {
     "checks.yml": {"checks": None},
+    "release.yml": {
+        "build": None,
+        "check": None,
+        "pypi": {"id-token": "write"},
+        "github-release": {"contents": "write"},
+    },
 }
 
 
@@ -62,3 +69,20 @@ def test_the_checks_run_the_readme_commands():
     run = [step["run"] for step in steps if "run" in step]
 
     assert [command for command in run if not command.startswith("uv pip install ")] == documented
+
+
+def test_the_upload_waits_for_the_check_and_takes_the_built_files():
+    release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    jobs = yaml.safe_load(release)["jobs"]
+    downloads = [
+        step.get("with")
+        for job in jobs.values()
+        for step in job["steps"]
+        if step.get("uses", "").startswith("actions/download-artifact@")
+    ]
+
+    assert "check" in jobs["pypi"]["needs"]
+    # By name, a job would also take an artifact that had replaced the one from the build.
+    assert downloads
+    built = {"artifact-ids": "${{ needs.build.outputs.artifact-id }}"}
+    assert downloads == [built] * len(downloads)
