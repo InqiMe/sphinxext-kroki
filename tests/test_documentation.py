@@ -32,6 +32,9 @@ PROSE = " ".join(README.split())
 That way a sentence matches even where the README breaks it across lines.
 """
 REPOSITORY = "https://github.com/InqiMe/sphinxext-kroki/blob/main/"
+# The images are linked on main, and PyPI keeps the README of a release, with these links, for
+# good. So an image file that a release has shown stays in images/, also after its example changes
+# and gets a new file.
 RAW = "https://raw.githubusercontent.com/InqiMe/sphinxext-kroki/main/"
 """PyPI shows the README too, so it links to the repository's files by these absolute prefixes."""
 FORMATS = ("svg", "png", "pdf", "jpeg")
