@@ -1,0 +1,33 @@
+name: Bug
+description: A diagram or a build does something it shouldn't.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version of sphinxext-kroki
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Diagram source
+      description: The whole directive with its options. Issues are public, so leave out anything you wouldn't publish.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: builder
+    attributes:
+      label: Builder
+      description: For example, html or latex.
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: Message
+      description: What Sphinx printed. If it printed nothing, say what you got and what you expected.
+      render: text
+    validations:
+      required: true

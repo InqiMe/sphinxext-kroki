@@ -1,0 +1,11 @@
+name: Wish
+description: Something you would like sphinxext-kroki to do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would you like to do?
+      description: Say what you're trying to do and what stops you today.
+    validations:
+      required: true
