@@ -1,0 +1,64 @@
+"""Check three things about the GitHub workflows.
+
+Every line with ``uses:`` pins an action to a commit and names its version. Every workflow asks for
+read rights at its top level, and each job has exactly the rights listed here. The ``run:`` lines of
+the check workflow are the README's commands, apart from the install.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).parents[1]
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
+# A tag can be moved to other code, so only a full commit says what runs. The comment is what a
+# reader and Dependabot take the version from.
+PINNED = re.compile(r"\s*(?:- )?uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+")
+# A job's own `permissions` replace the workflow's. None is a job without the key, which keeps the
+# read rights of the top level.
+JOB_RIGHTS = {
+    "checks.yml": {"checks": None},
+}
+
+
+def test_every_action_is_pinned_to_a_commit():
+    lines = [
+        line
+        for path in WORKFLOWS
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if "uses:" in line
+    ]
+
+    assert lines
+    assert [line for line in lines if not PINNED.fullmatch(line)] == []
+
+
+def test_each_job_has_exactly_the_rights_listed_here():
+    workflows = {path.name: yaml.safe_load(path.read_text(encoding="utf-8")) for path in WORKFLOWS}
+    top = {name: workflow.get("permissions") for name, workflow in workflows.items()}
+    jobs = {
+        name: {job: body.get("permissions") for job, body in workflow["jobs"].items()}
+        for name, workflow in workflows.items()
+    }
+
+    # Without the top-level key, a job with none of its own gets the repository's default rights,
+    # which can include writing.
+    assert top == dict.fromkeys(JOB_RIGHTS, {"contents": "read"})
+    assert jobs == JOB_RIGHTS
+
+
+def test_the_checks_run_the_readme_commands():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    [development] = re.findall(r"^## Development\n(.*?)^## ", readme, re.M | re.S)
+    documented = [
+        *re.findall(r"^```bash\n(.*?)\n```$", development, re.M | re.S),
+        *re.findall(r"`(ruff [^`]+)`", development),
+    ]
+    checks = (ROOT / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
+    steps = yaml.safe_load(checks)["jobs"]["checks"]["steps"]
+    run = [step["run"] for step in steps if "run" in step]
+
+    assert [command for command in run if not command.startswith("uv pip install ")] == documented
