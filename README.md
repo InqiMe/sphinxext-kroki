@@ -4,7 +4,8 @@ A Sphinx extension that turns diagrams written as text into images. You write a 
 Excalidraw diagram, or any of the other types listed below, straight into a page in MyST Markdown or reStructuredText.
 When you build your docs, a [Kroki](https://kroki.io) server draws each diagram, and the image appears in its place.
 
-Each builder gets a format it can show: SVG for HTML, PDF or PNG for LaTeX, and a PNG for pandoc if you ask for one.
+A diagram comes in a format the builder can show: SVG for HTML, PDF or PNG for LaTeX, and a PNG for pandoc if you ask
+for one. Some types, such as Excalidraw, only come as SVG, so a LaTeX build stops at them.
 The images are cached, so Kroki only draws the diagrams that aren't in the cache yet, and changing a diagram always
 draws it again. If a diagram can't be drawn, the build stops and tells you the page and line.
 
