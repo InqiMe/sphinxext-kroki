@@ -1,13 +1,15 @@
 # sphinxext-kroki
 
-A Sphinx extension that turns diagrams written as text into images. You write a Mermaid, PlantUML, Graphviz or
-Excalidraw diagram, or any of the other types listed below, straight into a page in MyST Markdown or reStructuredText.
+sphinxext-kroki is a Sphinx extension that turns diagrams written as text into images. You write a Mermaid, PlantUML,
+Graphviz or Excalidraw diagram, or any of the other types listed below, straight into a page in MyST Markdown or
+reStructuredText.
 When you build your docs, a [Kroki](https://kroki.io) server draws each diagram, and the image appears in its place.
 
 A diagram comes in a format the builder can show: SVG for HTML, PDF or PNG for LaTeX, and a PNG for pandoc if you ask
 for one. Some types, such as Excalidraw, only come as SVG, so a LaTeX build stops at them.
-The images are cached, so Kroki only draws the diagrams that aren't in the cache yet, and changing a diagram always
-draws it again. If a diagram can't be drawn, the build stops and tells you the page and line.
+The images are cached, so the Kroki server only draws the diagrams that aren't in the cache yet, and a change to a
+diagram's source always shows in the next build. If a diagram can't be drawn, the build stops and tells you the page and
+line.
 
 Here are two examples. Each image is what kroki.io draws from the diagram source above it.
 
@@ -69,7 +71,7 @@ digraph { a -> b }
 ```
 ````
 
-And in reStructuredText:
+In reStructuredText, the same diagram looks like this:
 
 ```rst
 .. kroki:: graphviz
@@ -91,8 +93,9 @@ The diagram type can be any of Kroki's, such as `mermaid`, `plantuml`, `graphviz
 doesn't know the type, the build stops and lists the types it does know.
 
 You can write the diagram source inside the directive, as above, or keep it in its own file and point to it with
-`:file:`. A directive can't have both. Like `literalinclude`, the path can use `..` and symbolic links, so the file can
-live outside your source directory. When the file changes, Sphinx reads the page again and the diagram is drawn again.
+`:file:`. A directive can't have both. As with `literalinclude`, the path can use `..` and symbolic links, so the file
+can live outside your source directory. When the file changes, Sphinx reads the page again and the image follows the
+file.
 
 The directive takes these options:
 
@@ -107,17 +110,18 @@ The directive takes these options:
 | `:class:` | class names | adds these classes to the image |
 
 If you leave out `:alt:`, the caption's text becomes the alt text. To link to a diagram, put a label in front of it:
-`(flow)=` in MyST, or `.. _flow:` in reST. With a caption and `numfig = True`, `{numref}` and `:numref:` link to the
-diagram by its figure number.
+`(flow)=` in MyST, or `.. _flow:` in reStructuredText. With a caption and `numfig = True`, `{numref}` and `:numref:`
+link to the diagram by its figure number.
 
 ## When a diagram can't be drawn
 
 A mistake in a directive stops the build and names the page and line, whether or not you build with `-W`. The same
 happens when the Kroki server can't draw a diagram, and the server's explanation follows on the next lines of the
-message. The error is `sphinxext.kroki.errors.DiagramError`, and `sphinx-build` exits with status 2.
+message. The error is `sphinxext.kroki.errors.DiagramError`, and `sphinx-build` exits with status 2. A parallel build
+with `-j` stops in the same way, although Sphinx may report it as a parallel build error.
 
 A warning wouldn't be enough here. Under `-W`, Sphinx would keep its cached environment, and the next build would pass
-without the diagram. Parallel builds with `-j` work too.
+without the diagram.
 
 ## Configuration
 
@@ -160,10 +164,11 @@ A relative path starts at the directory that holds `conf.py`. Build once while t
 commit the directory. Later builds find every image there and don't contact the server at all. That's handy for a CI
 job, or for tests that run without a network.
 
-Each format is a separate file, so build with every builder you'll need offline, such as `html` and `latex`, before
-you commit. The server's address is part of each file's hash, so a committed cache only works with the same
-`kroki_url`. If you change the address, the build asks the server again. A diagram that's missing from the directory
-is still fetched and saved there, and if the server can't be reached, the build stops as usual.
+The cache keeps each format of a diagram in a separate file, so build with every builder you'll need offline, such as
+`html` and `latex`, before you commit. The hash in each file's name includes the server's address, so a committed cache
+only works with the same `kroki_url`. If you change the address, the build asks the server again. A diagram that's
+missing from the directory is still fetched and saved there, and if the server can't be reached, the build stops as
+usual.
 
 ## Output formats
 
@@ -326,4 +331,4 @@ its diagram source. To lint, run `ruff check .` and `ruff format --check .`.
 
 ## Licence
 
-MIT. See [LICENSE](https://github.com/InqiMe/sphinxext-kroki/blob/main/LICENSE).
+The licence is MIT. See [LICENSE](https://github.com/InqiMe/sphinxext-kroki/blob/main/LICENSE).
