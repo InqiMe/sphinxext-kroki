@@ -12,7 +12,7 @@ diagram's source always shows in the next build. If a diagram can't be drawn, th
 line.
 
 The extension needs Python 3.13 or later and Sphinx 9.2 or later, below 10. Install it with
-`pip install sphinxext-kroki`.
+`pip install https://github.com/InqiMe/sphinxext-kroki/archive/refs/heads/main.tar.gz`.
 
 Here are two examples. Each image is what kroki.io draws from the diagram source above it.
 
@@ -50,10 +50,11 @@ Kroki draws Mermaid diagrams on a transparent background, so dark arrows would d
 
 ## Getting started
 
-The extension needs Python 3.13 or later and Sphinx 9.2 or later, below 10. Install it with pip:
+The extension needs Python 3.13 or later and Sphinx 9.2 or later, below 10. Install it from GitHub, since it isn't at
+PyPI yet. With uv, put `uv` in front of the command:
 
 ```bash
-pip install sphinxext-kroki
+pip install https://github.com/InqiMe/sphinxext-kroki/archive/refs/heads/main.tar.gz
 ```
 
 Then add it to `extensions` in your `conf.py`. If you write pages in MyST Markdown, you also need

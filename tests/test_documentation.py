@@ -306,6 +306,16 @@ def test_the_readme_fallback_rule_matches_the_code(build, tmp_path, diagram_type
             build(srcdir, **setting)
 
 
+def test_the_readme_install_commands_name_the_repository_s_archive():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    repository = project["project"]["urls"]["Homepage"]
+
+    # PyPI has no sphinxext-kroki yet. uv can't clone a repository with SHA-256 hashes, so the
+    # commands take GitHub's archive, which pip and uv both install.
+    commands = re.findall(r"pip install ([^\s`]+)", README)
+    assert commands == [f"{repository}/archive/refs/heads/main.tar.gz"] * 2
+
+
 def test_the_readme_requirements_match_pyproject():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
