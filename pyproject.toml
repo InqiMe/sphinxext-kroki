@@ -30,7 +30,7 @@ Changelog = "https://github.com/InqiMe/sphinxext-kroki/blob/main/CHANGELOG.md"
 Issues = "https://github.com/InqiMe/sphinxext-kroki/issues"
 
 [dependency-groups]
-dev = ["myst-parser==5.2.0", "pytest==9.2.0", "pyyaml==6.0.5", "ruff==0.17.5"]
+dev = ["myst-parser==5.2.1", "pytest==9.2.0", "pyyaml==6.0.5", "ruff==0.17.8"]
 
 [tool.hatch.version]
 path = "src/sphinxext/kroki/__init__.py"
