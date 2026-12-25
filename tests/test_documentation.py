@@ -327,5 +327,8 @@ def test_the_readme_requirements_match_pyproject():
     # reader sees them before installing.
     sentence = r"needs Python (\S+) or later and Sphinx (\S+) or later, below (\S+)\. Install"
     assert re.findall(sentence, PROSE) == [(python, lowest, below)] * 2
-    [myst] = re.findall(r"^- myst-parser for MyST pages; the tests use (\S+)$", README, re.M)
-    assert f"myst-parser=={myst}" in project["dependency-groups"]["dev"]
+    # Dependabot raises the pin in pyproject.toml and leaves the README alone, so the README sends
+    # the reader there and gives no number of its own.
+    [myst] = re.findall(r"^- myst-parser for MyST pages; (.+)$", README, re.M)
+    assert "`pyproject.toml`" in myst and not re.search(r"\d", myst)
+    assert any(pin.startswith("myst-parser==") for pin in project["dependency-groups"]["dev"])

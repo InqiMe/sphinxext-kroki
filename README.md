@@ -332,7 +332,7 @@ its diagram source. To lint, run `ruff check .` and `ruff format --check .`.
 
 - Python 3.13 or later
 - Sphinx 9.2 or later, below 10
-- myst-parser for MyST pages; the tests use 5.2.0
+- myst-parser for MyST pages; `pyproject.toml` names the version the tests use
 - network access to the Kroki server, for diagrams that aren't in the cache yet
 
 ## Licence
