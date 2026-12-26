@@ -90,8 +90,11 @@ Both draw this:
 
 ![Node a points to node b.](https://raw.githubusercontent.com/InqiMe/sphinxext-kroki/main/images/quick-start-0e2fa974fba5.svg)
 
-Then build your docs as usual, for example with `sphinx-build -M html docs docs/_build`. The build needs to reach the
-Kroki server for every diagram that isn't in the cache yet.
+Then build your docs as usual, for example with `sphinx-build -M html docs docs/_build`.
+
+For every diagram that isn't in the cache yet, the build sends the diagram's source to the Kroki server. Unless you
+change that, it is the public server at kroki.io. If your diagrams hold anything you wouldn't publish, set up your own
+server before the first build, as "Privacy and security" below shows.
 
 ## Writing diagrams
 
