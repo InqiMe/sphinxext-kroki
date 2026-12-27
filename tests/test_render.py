@@ -7,13 +7,16 @@ import re
 import socket
 import stat
 import threading
+import time
+from email.utils import formatdate
 from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
-from conftest import FILES, KEY, Answer
+from conftest import CUT_OFF, FILES, KEY, Answer
 
 from sphinxext.kroki import __version__
+from sphinxext.kroki import render as render_module
 from sphinxext.kroki.render import CacheWriteError, RenderError, render
 
 SOURCE = "digraph { a -> b }"
@@ -24,10 +27,15 @@ MERMAID_LINK = (Path(__file__).parent / "data" / "mermaid-link.svg").read_bytes(
 
 
 def run(kroki, cache_dir: Path, **changes):
-    arguments = {"diagram_type": "graphviz", "output_format": "svg", "source": SOURCE}
+    arguments = {
+        "diagram_type": "graphviz",
+        "output_format": "svg",
+        "source": SOURCE,
+        "server": kroki.url,
+        "timeout": 5,
+    }
     arguments.update(changes)
-    server = arguments.pop("server", kroki.url)
-    return render(**arguments, server=server, cache_dir=cache_dir, timeout=5)
+    return render(**arguments, cache_dir=cache_dir)
 
 
 @pytest.mark.parametrize("output_format", ["svg", "png", "pdf", "jpeg"])
@@ -84,28 +92,35 @@ FAILURES = [
         "syntax error",
         Answer(400, "text/plain", MERMAID_ERROR),
         "HTTP 400:\nSyntaxError: Parse error on line 2:\ngraph TD; A-->\n--------------^\nExpecting 'EOF'",
+        1,
     ),
-    ("not found", Answer(404, "text/plain", b"Error 404: Not Found"), "HTTP 404:\nNot Found"),
+    ("not found", Answer(404, "text/plain", b"Error 404: Not Found"), "HTTP 404:\nNot Found", 1),
     (
         "redirect",
         Answer(301, "text/html", b"", headers={"Location": "https://kroki.example/graphviz/svg"}),
         "HTTP 301: redirected to https://kroki.example/graphviz/svg; redirects are not followed",
+        1,
     ),
     (
         "wrong content type",
         Answer(200, "text/html; charset=utf-8", b"<html>portal</html>"),
         "the answer has content type text/html, not image/svg+xml",
+        1,
     ),
-    ("not 200", Answer(203, "image/svg+xml", b"<svg/>"), "HTTP 203, not 200"),
-    ("empty body", Answer(200, "image/svg+xml", b""), "the answer is empty"),
-    ("cut-off body", Answer(200, "image/svg+xml", b"<svg", content_length=100), "IncompleteRead"),
+    ("not 200", Answer(203, "image/svg+xml", b"<svg/>"), "HTTP 203, not 200", 1),
+    ("empty body", Answer(200, "image/svg+xml", b""), "the answer is empty", 1),
+    ("cut-off body", CUT_OFF, "IncompleteRead", 2),
 ]
 
 
 @pytest.mark.parametrize(
-    ("answer", "expected"), [(a, e) for _, a, e in FAILURES], ids=[i for i, _, _ in FAILURES]
+    ("answer", "expected", "requests"),
+    [row[1:] for row in FAILURES],
+    ids=[row[0] for row in FAILURES],
 )
-def test_an_unusable_answer_is_an_error_and_caches_nothing(kroki, tmp_path, answer, expected):
+def test_an_unusable_answer_is_an_error_and_caches_nothing(
+    kroki, tmp_path, answer, expected, requests
+):
     kroki.answer("/graphviz/svg", answer)
     cache_dir = tmp_path / "cache"
 
@@ -116,6 +131,96 @@ def test_an_unusable_answer_is_an_error_and_caches_nothing(kroki, tmp_path, answ
     assert expected in message
     assert "    at " not in message  # No message carries Mermaid's stack trace.
     assert not cache_dir.exists() or not list(cache_dir.iterdir())
+    assert len(kroki.requests) == requests
+
+
+SECOND_TRIES = [
+    ("408", Answer(408, "text/plain", b"Error 408: too slow"), 5),
+    ("429", Answer(429, "text/plain", b"Error 429: slow down"), 5),
+    ("500", Answer(500, "text/plain", b"Error 500: boom"), 5),
+    ("503", Answer(503, "text/plain", b"Error 503: busy"), 5),
+    ("cut-off body", CUT_OFF, 5),
+    # The usual wait of 2 seconds is longer than this timeout. That alone is no reason to give up.
+    ("cut-off body and a short timeout", CUT_OFF, 1),
+]
+
+
+@pytest.mark.parametrize(
+    ("first", "timeout"),
+    [row[1:] for row in SECOND_TRIES],
+    ids=[row[0] for row in SECOND_TRIES],
+)
+def test_a_second_try_gets_the_picture(kroki, tmp_path, monkeypatch, first, timeout):
+    waits = []
+    monkeypatch.setattr(render_module, "RETRY_WAIT", 2.0)
+    monkeypatch.setattr(render_module, "sleep", waits.append)
+    good = Answer(200, "image/svg+xml", b"<svg/>")
+    kroki.answer("/graphviz/svg", first, good)
+
+    path = run(kroki, tmp_path, timeout=timeout)
+
+    assert path.read_bytes() == b"<svg/>"
+    assert len(kroki.requests) == 2
+    assert waits == [2.0]
+
+
+def http_date(seconds: float) -> str:
+    """Return the date this many seconds from now, as an HTTP header writes it."""
+    return formatdate(time.time() + seconds, usegmt=True)
+
+
+# Each row has a function for the header, so that a date is counted from the moment of the test.
+WAITS = [
+    ("seconds", lambda: {"Retry-After": "4"}, 4, 4),
+    # HTTP dates have no fractions of a second, so up to one second is lost.
+    ("date", lambda: {"Retry-After": http_date(5)}, 3, 5),
+    (
+        "date without a time zone",
+        lambda: {"Retry-After": http_date(5).removesuffix(" GMT")},
+        3,
+        5,
+    ),
+    ("date that has passed", lambda: {"Retry-After": http_date(-5)}, 2, 2),
+    ("zero", lambda: {"Retry-After": "0"}, 2, 2),
+    ("neither a number nor a date", lambda: {"Retry-After": "soon"}, 2, 2),
+    (
+        "date that Python cannot hold",
+        lambda: {"Retry-After": "Sun, 27 Dec 99999999999999999999 10:00:00 GMT"},
+        2,
+        2,
+    ),
+    ("no header", dict, 2, 2),
+]
+
+
+@pytest.mark.parametrize(
+    ("headers", "shortest", "longest"), [row[1:] for row in WAITS], ids=[row[0] for row in WAITS]
+)
+def test_the_wait_follows_the_server(kroki, tmp_path, monkeypatch, headers, shortest, longest):
+    waits = []
+    monkeypatch.setattr(render_module, "RETRY_WAIT", 2.0)
+    monkeypatch.setattr(render_module, "sleep", waits.append)
+    busy = Answer(503, "text/plain", b"Error 503: busy", headers=headers())
+    kroki.answer("/graphviz/svg", busy, Answer(200, "image/svg+xml", b"<svg/>"))
+
+    run(kroki, tmp_path)
+
+    [wait] = waits
+    assert shortest <= wait <= longest
+
+
+def test_a_wait_longer_than_the_timeout_cancels_the_second_try(kroki, tmp_path, monkeypatch):
+    waits = []
+    monkeypatch.setattr(render_module, "sleep", waits.append)
+    busy = Answer(429, "text/plain", b"Error 429: slow down", headers={"Retry-After": "120"})
+    kroki.answer("/graphviz/svg", busy)
+
+    with pytest.raises(RenderError) as caught:
+        run(kroki, tmp_path)
+
+    assert str(caught.value) == "HTTP 429:\nslow down\nThe server asks to wait 120 seconds."
+    assert len(kroki.requests) == 1
+    assert waits == []
 
 
 def test_a_long_error_text_is_cut_to_2000_characters(kroki, tmp_path):
@@ -173,10 +278,11 @@ def test_a_raw_status_line_is_made_printable(tmp_path):
         port = listener.getsockname()[1]
 
         def answer_with_garbage():
-            connection, _ = listener.accept()
-            with connection:
-                connection.recv(65536)
-                connection.sendall(b"HTTP/1.1 \x1b[31mred\r\n\r\n")
+            for _ in range(2):
+                connection, _ = listener.accept()
+                with connection:
+                    connection.recv(65536)
+                    connection.sendall(b"HTTP/1.1 \x1b[31mred\r\n\r\n")
 
         thread = threading.Thread(target=answer_with_garbage)
         thread.start()

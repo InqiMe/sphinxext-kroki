@@ -215,7 +215,8 @@ EXIT_CASES = {
 def test_sphinx_build_exits_with_status_2_with_or_without_w(
     kroki, tmp_path, flags, pages, message, error_lines
 ):
-    kroki.answer("/mermaid/svg", Answer(500, "text/plain", b"Error 500: boom"))
+    # After a 400, the build doesn't wait for a second try.
+    kroki.answer("/mermaid/svg", Answer(400, "text/plain", b"Error 400: boom"))
     srcdir = write_project(tmp_path / "src", REST_CONF, pages)
 
     command = [

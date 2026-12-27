@@ -43,6 +43,10 @@ class Answer:
     delay: float = 0.0  # The server waits this many seconds before it answers.
 
 
+CUT_OFF = Answer(200, "image/svg+xml", b"<svg", content_length=100)
+"""This answer ends before its body is complete, as when a server or a proxy goes down."""
+
+
 @dataclass
 class Request:
     """A request that the fake server received.
@@ -60,20 +64,40 @@ class FakeKroki:
     """A local stand-in for a Kroki server.
 
     By default it answers ``/<type>/<format>`` with a valid file of that format, followed by the
-    request path, so that two diagrams never share a file. ``answer()`` scripts another answer.
+    request path, so that two diagrams never share a file. ``answer()`` scripts other answers.
     """
 
     def __init__(self) -> None:
-        self.answers: dict[str, Answer] = {}
+        self.answers: dict[str, list[Answer]] = {}
         self.requests: list[Request] = []
+        self.most_at_once = 0  # The largest number of requests that waited for an answer together.
         self.url = ""
+        self._waiting = 0
+        # The server handles each request in a thread of its own.
+        self._lock = threading.Lock()
 
-    def answer(self, path: str, answer: Answer) -> None:
-        self.answers[path] = answer
+    def answer(self, path: str, *answers: Answer) -> None:
+        """Script the answers for a path, one for each request. The last one is repeated."""
+        self.answers[path] = list(answers)
 
-    def answer_for(self, path: str) -> Answer:
+    def receive(self, request: Request) -> Answer:
+        """Note a request, wait as long as its answer says, and return the answer."""
+        with self._lock:
+            self.requests.append(request)
+            self._waiting += 1
+            self.most_at_once = max(self.most_at_once, self._waiting)
+            answer = self._next_answer(request.path)
+        time.sleep(answer.delay)
+        # This comes before the answer is sent. The client may send its next request as soon as it
+        # has the answer, and the two would count as open together.
+        with self._lock:
+            self._waiting -= 1
+        return answer
+
+    def _next_answer(self, path: str) -> Answer:
         if path in self.answers:
-            return self.answers[path]
+            answers = self.answers[path]
+            return answers.pop(0) if len(answers) > 1 else answers[0]
         content_type, body = FILES[path.rsplit("/", 1)[-1]]
         return Answer(200, content_type, body + path.encode())
 
@@ -82,9 +106,7 @@ def _handler(fake: FakeKroki) -> type[http.server.BaseHTTPRequestHandler]:
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_POST(self) -> None:
             body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
-            fake.requests.append(Request(self.path, self.headers, body))
-            answer = fake.answer_for(self.path)
-            time.sleep(answer.delay)
+            answer = fake.receive(Request(self.path, self.headers, body))
             self.send_response(answer.status)
             self.send_header("Content-Type", answer.content_type)
             length = (
@@ -118,6 +140,12 @@ def kroki() -> Iterator[FakeKroki]:
     server.server_close()
 
 
+@pytest.fixture(autouse=True)
+def no_wait_before_the_second_try(monkeypatch):
+    """Take the wait out of the tests. A ``sphinx-build`` in a process of its own still waits."""
+    monkeypatch.setattr("sphinxext.kroki.render.RETRY_WAIT", 0)
+
+
 FENCE = "`" * 3
 """The test files write MyST's code fence with this constant, not in their own literals."""
 
@@ -142,26 +170,37 @@ def write_project(srcdir: Path, conf: str, pages: dict[str, str | bytes]) -> Pat
 
 
 @pytest.fixture
-def build(kroki):
-    """Yield a function that builds a project with SphinxTestApp.
+def make_app(kroki):
+    """Yield a function that makes a SphinxTestApp for a project and doesn't build it.
 
-    The build runs against the fake Kroki server unless the caller overrides ``kroki_url``.
+    The app uses the fake Kroki server unless the caller overrides ``kroki_url``.
     """
     apps = []
 
-    def run(srcdir: Path, builder: str = "html", **overrides):
+    def make(srcdir: Path, builder: str = "html", **overrides):
         app = SphinxTestApp(
             builder,
             srcdir=srcdir,
             confoverrides={"kroki_url": kroki.url, **overrides},
         )
         apps.append(app)
+        return app
+
+    yield make
+    for app in apps:
+        app.cleanup()
+
+
+@pytest.fixture
+def build(make_app):
+    """Return a function that makes an app as ``make_app`` does, builds the project and returns it."""
+
+    def run(srcdir: Path, builder: str = "html", **overrides):
+        app = make_app(srcdir, builder, **overrides)
         app.build()
         return app
 
-    yield run
-    for app in apps:
-        app.cleanup()
+    return run
 
 
 PICTURE = re.compile(

@@ -8,16 +8,24 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
+from email.message import Message
+from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 from pathlib import Path
+from time import sleep
 
 from sphinxext.kroki import __version__
 from sphinxext.kroki.formats import MIME_TYPES
+
+RETRY_WAIT = 2.0
+"""The seconds before the second try, unless the server asks for a longer wait."""
 
 _ERROR_TEXT_LIMIT = 2000
 
@@ -28,6 +36,21 @@ class RenderError(Exception):
 
 class CacheWriteError(RenderError):
     """The cache could not keep the file that Kroki sent."""
+
+
+class _PassingError(RenderError):
+    """The same request may succeed a little later.
+
+    ``retry_after`` holds the seconds that the server asks to wait, or 0 if it doesn't say.
+    """
+
+    def __init__(self, message: str, retry_after: float = 0) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class _ServerUnavailableError(_PassingError):
+    """The server gave no complete answer, or is too busy or down for any diagram."""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -55,13 +78,17 @@ def render(
     the diagram source. A file under its final name is always complete, because it is written to a
     unique temporary file first, synced, and then renamed into place.
 
+    If the server is busy or gives no complete answer, the request is sent once more after
+    :data:`RETRY_WAIT` seconds, or later if the server asks for it.
+
     Args:
         diagram_type: Kroki's name for the diagram language, such as ``mermaid``.
         output_format: One of ``svg``, ``png``, ``pdf`` and ``jpeg``.
         source: The diagram source.
         server: The Kroki server's address, such as ``https://kroki.io``, with an optional path.
         cache_dir: The cache directory, which is created if it is missing.
-        timeout: Seconds to wait for the connection and for each read.
+        timeout: Seconds to wait for the connection and for each read. If the server asks to wait
+            longer than this before the second try, there is none.
 
     Returns:
         The path ``<cache_dir>/<cache key>.<output_format>``.
@@ -77,27 +104,49 @@ def render(
         known = ", ".join(MIME_TYPES)
         message = f"unknown output format {output_format!r}; expected one of {known}"
         raise ValueError(message) from None
-    server = server.rstrip("/")
-    key = _cache_key(server, diagram_type, output_format, source)
-    target = Path(cache_dir) / f"{key}.{output_format}"
+    target = cache_file(diagram_type, output_format, source, server=server, cache_dir=cache_dir)
     if target.is_file():
         return target
-    body = _fetch(f"{server}/{diagram_type}/{output_format}", source, mime_type, timeout)
+    url = f"{server.rstrip('/')}/{diagram_type}/{output_format}"
+    body = _fetch(url, source, mime_type, timeout)
     if output_format == "svg":
         body = _declare_xlink(body)
     _write_atomically(target, body)
     return target
 
 
-def _cache_key(server: str, diagram_type: str, output_format: str, source: str) -> str:
-    request = {"format": output_format, "server": server, "source": source, "type": diagram_type}
+def cache_file(
+    diagram_type: str, output_format: str, source: str, *, server: str, cache_dir: Path
+) -> Path:
+    """Return the path where :func:`render` keeps this picture, whether or not it is there."""
+    request = {
+        "format": output_format,
+        "server": server.rstrip("/"),
+        "source": source,
+        "type": diagram_type,
+    }
     encoded = json.dumps(request, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     # The surrogatepass handler lets a lone surrogate in the source through here. It must reach
     # the request, which refuses it.
-    return hashlib.sha256(encoded.encode("utf-8", errors="surrogatepass")).hexdigest()
+    key = hashlib.sha256(encoded.encode("utf-8", errors="surrogatepass")).hexdigest()
+    return Path(cache_dir) / f"{key}.{output_format}"
 
 
 def _fetch(url: str, source: str, mime_type: str, timeout: float) -> bytes:
+    """Return the file that the server draws, with a second try if the first error may pass."""
+    try:
+        return _fetch_once(url, source, mime_type, timeout)
+    except _PassingError as error:
+        if error.retry_after > timeout:
+            seconds = math.ceil(error.retry_after)
+            message = f"{error}\nThe server asks to wait {seconds} seconds."
+            raise type(error)(message, error.retry_after) from error
+        wait = max(RETRY_WAIT, error.retry_after)
+    sleep(wait)
+    return _fetch_once(url, source, mime_type, timeout)
+
+
+def _fetch_once(url: str, source: str, mime_type: str, timeout: float) -> bytes:
     opener = urllib.request.build_opener(_NoRedirect)
     try:
         request = urllib.request.Request(
@@ -114,13 +163,14 @@ def _fetch(url: str, source: str, mime_type: str, timeout: float) -> bytes:
             content_type = response.headers.get_content_type()
             body = response.read()
     except urllib.error.HTTPError as error:
-        raise RenderError(_http_error_text(error)) from error
-    # OSError includes URLError and TimeoutError. ValueError covers an address without a scheme and
-    # text that the request line cannot encode (UnicodeEncodeError).
-    except (HTTPException, OSError, ValueError) as error:
-        raise RenderError(
-            f"no usable answer from {url}: {_printable(str(error)).strip()}"
-        ) from error
+        raise _http_error(error) from error
+    # OSError includes URLError and TimeoutError.
+    except (HTTPException, OSError) as error:
+        raise _ServerUnavailableError(_no_answer_text(url, error)) from error
+    # An address without a scheme and text that the request line cannot encode (UnicodeEncodeError)
+    # are a ValueError. The same request would fail again.
+    except ValueError as error:
+        raise RenderError(_no_answer_text(url, error)) from error
     if status != 200:
         raise RenderError(f"HTTP {status}, not 200")
     if content_type != mime_type:
@@ -129,6 +179,41 @@ def _fetch(url: str, source: str, mime_type: str, timeout: float) -> bytes:
     if not body:
         raise RenderError("the answer is empty")
     return body
+
+
+def _no_answer_text(url: str, error: Exception) -> str:
+    return f"no usable answer from {url}: {_printable(str(error)).strip()}"
+
+
+def _http_error(error: urllib.error.HTTPError) -> RenderError:
+    text = _http_error_text(error)
+    if error.code in (429, 502, 503, 504):
+        return _ServerUnavailableError(text, _retry_after(error.headers))
+    # Kroki answers 408 when it took too long to draw the diagram. Like a 500, that may pass, or it
+    # may be the fault of this one diagram.
+    if error.code == 408 or 500 <= error.code < 600:
+        return _PassingError(text, _retry_after(error.headers))
+    return RenderError(text)
+
+
+def _retry_after(headers: Message) -> float:
+    """Return the seconds that ``Retry-After`` asks for, or 0 if it is missing or unreadable.
+
+    The header holds whole seconds or a date. A date that has passed gives a negative number.
+    """
+    value = headers.get("Retry-After", "")
+    try:
+        return int(value)
+    except ValueError:
+        pass
+    try:
+        date = parsedate_to_datetime(value)
+    # Python 3.11 and 3.12 raise an OverflowError for a year with too many digits.
+    except (OverflowError, ValueError):
+        return 0
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=UTC)
+    return (date - datetime.now(UTC)).total_seconds()
 
 
 def _http_error_text(error: urllib.error.HTTPError) -> str:
