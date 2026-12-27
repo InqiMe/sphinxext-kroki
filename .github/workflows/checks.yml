@@ -37,3 +37,25 @@ jobs:
       - run: PYTHONPATH=src python -m pytest -q tests
       - run: ruff check .
       - run: ruff format --check .
+
+  # The checks above import the code from src/. This job builds the package and installs the wheel
+  # into an environment of its own, so that a file or a dependency that the package lacks is noticed.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          activate-environment: true
+      - run: uv build --out-dir dist
+      - run: uv venv wheel-only
+      - run: uv pip install --python wheel-only dist/*.whl
+      # The tests' fake server runs in this environment, and Sphinx with the wheel in the other one.
+      - run: uv pip install --group dev --editable .
+      - run: python -m pytest -q tests/test_installed_package.py
+        env:
+          KROKI_PACKAGE_PYTHON: wheel-only/bin/python

@@ -1,10 +1,10 @@
-"""Check four things about the GitHub workflows.
+"""Check five things about the GitHub workflows.
 
 Every line with ``uses:`` pins an action to a commit and names its version. Every workflow asks for
 read rights at its top level, and each job has exactly the rights listed here. The ``run:`` lines of
 the check workflow are the commands in CONTRIBUTING.md, apart from the install. In the release
 workflow, ``pypi`` needs ``check``, and every download of an artifact names the ID that the build
-gave it.
+gave it. The job that tries the built package sets the variable that its test reads.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import yaml
+from test_installed_package import VARIABLE
 
 ROOT = Path(__file__).parents[1]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
@@ -22,7 +23,7 @@ PINNED = re.compile(r"\s*(?:- )?uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\
 # A job's own `permissions` replace the workflow's. None is a job without the key, which keeps the
 # read rights of the top level.
 JOB_RIGHTS = {
-    "checks.yml": {"checks": None},
+    "checks.yml": {"checks": None, "package": None},
     "release.yml": {
         "build": None,
         "check": None,
@@ -70,6 +71,15 @@ def test_the_checks_run_the_documented_commands():
     run = [step["run"] for step in steps if "run" in step]
 
     assert [command for command in run if not command.startswith("uv pip install ")] == documented
+
+
+def test_the_package_job_names_the_variable_that_its_test_reads():
+    checks = (ROOT / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
+    steps = yaml.safe_load(checks)["jobs"]["package"]["steps"]
+    [step] = [step for step in steps if "test_installed_package.py" in step.get("run", "")]
+
+    # Under any other name, the test would be skipped and the job would pass without trying anything.
+    assert list(step["env"]) == [VARIABLE]
 
 
 def test_the_upload_waits_for_the_check_and_takes_the_built_files():
