@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "sphinxext-kroki"
 dynamic = ["version"]
-description = "Draw Kroki diagrams in Sphinx, cached, in the format each builder accepts"
+description = "Write Mermaid, PlantUML, Graphviz and other diagrams as text in your Sphinx docs, and Kroki draws them"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
@@ -20,12 +20,14 @@ classifiers = [
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Documentation :: Sphinx",
     "Typing :: Typed",
 ]
 
 [project.urls]
 Homepage = "https://github.com/InqiMe/sphinxext-kroki"
+Documentation = "https://github.com/InqiMe/sphinxext-kroki/tree/main/docs"
 Changelog = "https://github.com/InqiMe/sphinxext-kroki/blob/main/CHANGELOG.md"
 Issues = "https://github.com/InqiMe/sphinxext-kroki/issues"
 

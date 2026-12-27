@@ -2,8 +2,9 @@
 
 Every line with ``uses:`` pins an action to a commit and names its version. Every workflow asks for
 read rights at its top level, and each job has exactly the rights listed here. The ``run:`` lines of
-the check workflow are the README's commands, apart from the install. In the release workflow,
-``pypi`` needs ``check``, and every download of an artifact names the ID that the build gave it.
+the check workflow are the commands in CONTRIBUTING.md, apart from the install. In the release
+workflow, ``pypi`` needs ``check``, and every download of an artifact names the ID that the build
+gave it.
 """
 
 from __future__ import annotations
@@ -57,12 +58,12 @@ def test_each_job_has_exactly_the_rights_listed_here():
     assert jobs == JOB_RIGHTS
 
 
-def test_the_checks_run_the_readme_commands():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    [development] = re.findall(r"^## Development\n(.*?)^## ", readme, re.M | re.S)
+def test_the_checks_run_the_documented_commands():
+    contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    [section] = re.findall(r"^## Running the tests\n(.*?)(?=^## |\Z)", contributing, re.M | re.S)
     documented = [
-        *re.findall(r"^```bash\n(.*?)\n```$", development, re.M | re.S),
-        *re.findall(r"`(ruff [^`]+)`", development),
+        *re.findall(r"^```bash\n(.*?)\n```$", section, re.M | re.S),
+        *re.findall(r"`(ruff [^`]+)`", section),
     ]
     checks = (ROOT / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
     steps = yaml.safe_load(checks)["jobs"]["checks"]["steps"]

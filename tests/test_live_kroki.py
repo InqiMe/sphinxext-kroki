@@ -1,7 +1,7 @@
 """These tests run against kroki.io itself.
 
 They check the facts that render() relies on when it checks an answer, and they check the
-README's images. They run only when KROKI_LIVE_TESTS=1, because they need the network and a
+documentation's images. They run only when KROKI_LIVE_TESTS=1, because they need the network and a
 third-party service.
 """
 
@@ -54,7 +54,7 @@ SHOWN = shown_diagrams()
 @pytest.mark.parametrize(
     ("diagram_type", "source", "image"), SHOWN, ids=[image for _, _, image in SHOWN]
 )
-def test_each_readme_image_is_what_kroki_io_draws_from_its_source(
+def test_each_documented_image_is_what_kroki_io_draws_from_its_source(
     tmp_path, diagram_type, source, image
 ):
     expected = ROOT / image
