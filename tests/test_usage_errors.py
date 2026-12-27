@@ -38,8 +38,7 @@ REST = [
     (
         "bad width",
         ".. kroki:: mermaid\n   :alt: A flow.\n   :width: 50 furlongs\n\n   graph TD; A-->B\n",
-        'index.rst:1: Invalid :width: "50 furlongs": not a positive number or measure of one of the '
-        "following units: ",
+        'index.rst:1: Invalid :width: "50 furlongs": not a positive ',
     ),
     (
         "bad align",
@@ -118,7 +117,7 @@ MYST = [
     (
         "bad width",
         myst(" mermaid", ":alt: A flow.\n:width: 50 furlongs\n\ngraph TD; A-->B\n"),
-        'index.md:1: Invalid :width: "50 furlongs": not a positive number',
+        'index.md:1: Invalid :width: "50 furlongs": not a positive ',
     ),
     (
         "bad align",

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- sphinxext-kroki now runs on Sphinx 8.2 or later, below 10, and on Python 3.11 or later. Before, it needed Sphinx 9.2 and Python 3.13.
+
 ## 0.1.0 (2026-12-27)
 
 This is the first release. sphinxext-kroki draws diagrams that you write as text in your Sphinx docs.

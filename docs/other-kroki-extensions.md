@@ -11,8 +11,8 @@ sphinxcontrib-mermaid works without Kroki and has [a section of its own](#if-you
 Keep the one you have if you need one of these things, which sphinxext-kroki can't do:
 
 - They run on older versions. sphinxcontrib-kroki needs Python 3.6 or later and names no version of Sphinx, and
-  sphinx-kroki needs Python 3.11 or later and Sphinx 7.4 or later. sphinxext-kroki needs
-  [newer ones](../README.md#getting-started).
+  sphinx-kroki needs Python 3.11 or later and Sphinx 7.4 or later. sphinxext-kroki needs the same Python as
+  sphinx-kroki, but [a newer Sphinx](../README.md#getting-started).
 - You can choose the format yourself, with `:format:` or `kroki_output_format`.
 - You can pass Kroki's diagram options as YAML in `:options:`.
 - They can tell the diagram type from a file's extension.

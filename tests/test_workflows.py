@@ -1,15 +1,17 @@
-"""Check five things about the GitHub workflows.
+"""Check six things about the GitHub workflows.
 
 Every line with ``uses:`` pins an action to a commit and names its version. Every workflow asks for
 read rights at its top level, and each job has exactly the rights listed here. The ``run:`` lines of
 the check workflow are the commands in CONTRIBUTING.md, apart from the install. In the release
 workflow, ``pypi`` needs ``check``, and every download of an artifact names the ID that the build
-gave it. The job that tries the built package sets the variable that its test reads.
+gave it. The job that tries the built package sets the variable that its test reads. The job that
+tries the oldest Sphinx installs the lower bounds in pyproject.toml and runs the tests.
 """
 
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -23,7 +25,7 @@ PINNED = re.compile(r"\s*(?:- )?uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\
 # A job's own `permissions` replace the workflow's. None is a job without the key, which keeps the
 # read rights of the top level.
 JOB_RIGHTS = {
-    "checks.yml": {"checks": None, "package": None},
+    "checks.yml": {"checks": None, "oldest": None, "package": None},
     "release.yml": {
         "build": None,
         "check": None,
@@ -71,6 +73,28 @@ def test_the_checks_run_the_documented_commands():
     run = [step["run"] for step in steps if "run" in step]
 
     assert [command for command in run if not command.startswith("uv pip install ")] == documented
+
+
+def test_the_oldest_supported_sphinx_is_checked():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    checks = (ROOT / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
+    jobs = yaml.safe_load(checks)["jobs"]
+    steps = jobs["oldest"]["steps"]
+    [python] = [
+        step["with"]["python-version"]
+        for step in steps
+        if step.get("uses", "").startswith("astral-sh/setup-uv@")
+    ]
+    run = [step["run"] for step in steps if "run" in step]
+    [sphinx] = re.findall(r'"sphinx==([\d.]+)\.\*"', "\n".join(run))
+    [tests] = [s["run"] for s in jobs["checks"]["steps"] if "pytest" in s.get("run", "")]
+
+    # The other jobs get the newest Sphinx for their Python, so only this pin tries the lower bound.
+    assert project["project"]["requires-python"] == f">={python}"
+    [requirement] = project["project"]["dependencies"]
+    assert requirement.startswith(f"sphinx>={sphinx},")
+    # An install alone would pass without trying anything.
+    assert tests in run
 
 
 def test_the_package_job_names_the_variable_that_its_test_reads():

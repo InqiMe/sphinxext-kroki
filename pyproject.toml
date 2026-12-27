@@ -7,11 +7,11 @@ name = "sphinxext-kroki"
 dynamic = ["version"]
 description = "Write Mermaid, PlantUML, Graphviz and other diagrams as text in your Sphinx docs, and Kroki draws them"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "Inqi", email = "me@inqi.me"}]
-dependencies = ["sphinx>=9.2,<10"]
+dependencies = ["sphinx>=8.2,<10"]
 keywords = ["sphinx", "kroki", "diagrams", "mermaid", "plantuml", "graphviz", "excalidraw"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -19,7 +19,10 @@ classifiers = [
     "Framework :: Sphinx :: Extension",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
     "Topic :: Documentation :: Sphinx",
     "Typing :: Typed",
@@ -46,7 +49,7 @@ addopts = "-ra"
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py311"
 src = ["src"]
 
 [tool.ruff.lint]

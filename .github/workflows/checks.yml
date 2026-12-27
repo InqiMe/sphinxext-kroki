@@ -19,11 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
-      # A failure on one Python shouldn't hide the result on the other.
+      # A failure on one Python shouldn't hide the result on the others.
       fail-fast: false
       matrix:
-        # The oldest that the package supports, and the newest stable.
-        python-version: ["3.13", "3.15"]
+        # From the oldest Python that the package supports to the newest stable. Each one gets the
+        # newest Sphinx that supports it, so they don't all run the same Sphinx. The rules for main
+        # require the checks named "checks (3.13)" and "checks (3.15)".
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +39,22 @@ jobs:
       - run: PYTHONPATH=src python -m pytest -q tests
       - run: ruff check .
       - run: ruff format --check .
+
+  # The checks above get the newest Sphinx for their Python. This job runs the tests with the oldest
+  # Sphinx that the package supports, on the oldest Python.
+  oldest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.11"
+          activate-environment: true
+      - run: uv pip install --group dev --editable . "sphinx==8.2.*"
+      - run: PYTHONPATH=src python -m pytest -q tests
 
   # The checks above import the code from src/. This job builds the package and installs the wheel
   # into an environment of its own, so that a file or a dependency that the package lacks is noticed.

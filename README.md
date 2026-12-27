@@ -28,7 +28,7 @@ And your readers see this:
 
 ## Getting started
 
-You need Python 3.13 or later and Sphinx 9.2 or later, below 10. Install the package, or add it to your project with
+You need Python 3.11 or later and Sphinx 8.2 or later, below 10. Install the package, or add it to your project with
 `uv add sphinxext-kroki` if you use uv:
 
 ```bash
