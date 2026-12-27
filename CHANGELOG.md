@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-27)
 
 This is the first release. sphinxext-kroki draws diagrams that you write as text in your Sphinx docs.
 
