@@ -8,6 +8,7 @@ import socket
 import stat
 import threading
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 from conftest import FILES, KEY, Answer
@@ -16,6 +17,10 @@ from sphinxext.kroki import __version__
 from sphinxext.kroki.render import CacheWriteError, RenderError, render
 
 SOURCE = "digraph { a -> b }"
+
+# A real answer, byte for byte. Kroki 0.39.0 drew it from the Mermaid source
+# 'flowchart LR\n A[Install] --> B[Use]\n click A href "https://example.org/a?b=1&c=2"\n'.
+MERMAID_LINK = (Path(__file__).parent / "data" / "mermaid-link.svg").read_bytes()
 
 
 def run(kroki, cache_dir: Path, **changes):
@@ -270,6 +275,58 @@ def test_a_failed_rename_is_an_error_and_leaves_no_temporary_file(kroki, tmp_pat
         run(kroki, cache_dir)
 
     assert [path.name for path in cache_dir.iterdir()] == [target.name]
+
+
+LINKED = [
+    ("the real answer", MERMAID_LINK),
+    ("a label that names the declaration", MERMAID_LINK.replace(b"Install", b"xmlns:xlink")),
+]
+
+
+@pytest.mark.parametrize("body", [b for _, b in LINKED], ids=[i for i, _ in LINKED])
+def test_a_mermaid_diagram_with_a_link_is_kept_as_well_formed_xml(kroki, tmp_path, body):
+    with pytest.raises(ElementTree.ParseError, match="unbound prefix"):
+        ElementTree.fromstring(body)  # This is what browsers stumble over.
+    kroki.answer("/mermaid/svg", Answer(200, "image/svg+xml", body))
+
+    kept = run(kroki, tmp_path, diagram_type="mermaid").read_bytes()
+
+    [link] = ElementTree.fromstring(kept).iter("{http://www.w3.org/2000/svg}a")
+    assert link.get("{http://www.w3.org/1999/xlink}href") == "https://example.org/a?b=1&c=2"
+    # The declaration is the only change.
+    assert kept.replace(b' xmlns:xlink="http://www.w3.org/1999/xlink"', b"", 1) == body
+
+
+NOTHING_TO_REPAIR = [
+    (
+        "xlink declared and used",
+        "svg",
+        b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+        b'<a xlink:href="https://example.org"/></svg>',
+    ),
+    (
+        "xlink not used",
+        "svg",
+        b'<svg xmlns="http://www.w3.org/2000/svg"><a href="https://example.org"/></svg>',
+    ),
+    (
+        "xlink only in the text of a label",
+        "svg",
+        b'<svg xmlns="http://www.w3.org/2000/svg"><text>Use xlink:href here</text></svg>',
+    ),
+    ("PNG that holds the same words", "png", b'\x89PNG\r\n\x1a\n<svg xlink:href="">'),
+]
+
+
+@pytest.mark.parametrize(
+    ("output_format", "body"),
+    [(f, b) for _, f, b in NOTHING_TO_REPAIR],
+    ids=[i for i, _, _ in NOTHING_TO_REPAIR],
+)
+def test_a_file_with_nothing_to_repair_is_kept_byte_for_byte(kroki, tmp_path, output_format, body):
+    kroki.answer(f"/graphviz/{output_format}", Answer(200, FILES[output_format][0], body))
+
+    assert run(kroki, tmp_path, output_format=output_format).read_bytes() == body
 
 
 def test_an_unknown_output_format_is_a_value_error(kroki, tmp_path):

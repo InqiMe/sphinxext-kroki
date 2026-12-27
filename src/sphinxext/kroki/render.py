@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import secrets
 import urllib.error
 import urllib.request
@@ -82,6 +83,8 @@ def render(
     if target.is_file():
         return target
     body = _fetch(f"{server}/{diagram_type}/{output_format}", source, mime_type, timeout)
+    if output_format == "svg":
+        body = _declare_xlink(body)
     _write_atomically(target, body)
     return target
 
@@ -167,6 +170,19 @@ def _kroki_error_text(body: bytes, status: int) -> str:
             break
         lines.append(line)
     return "\n".join(lines).strip()[:_ERROR_TEXT_LIMIT]
+
+
+def _declare_xlink(body: bytes) -> bytes:
+    """Return an SVG with the prefix ``xlink`` declared if the SVG uses it.
+
+    Mermaid writes the link of a diagram as ``<a xlink:href="…">`` and never declares the prefix.
+    A browser reads the SVG of an ``<img>`` as XML, so it refuses the whole file and shows a
+    broken picture.
+    """
+    # Only attributes count, because the text of a label may name the prefix too.
+    if not re.search(rb"\sxlink:[a-z]+=", body) or b"xmlns:xlink=" in body:
+        return body
+    return body.replace(b"<svg", b'<svg xmlns:xlink="http://www.w3.org/1999/xlink"', 1)
 
 
 def _write_atomically(target: Path, body: bytes) -> None:

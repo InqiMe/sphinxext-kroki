@@ -3,6 +3,13 @@
 ## Unreleased
 
 - sphinxext-kroki now runs on Sphinx 8.2 or later, below 10, and on Python 3.11 or later. Before, it needed Sphinx 9.2 and Python 3.13.
+- A Mermaid diagram with a link, such as `click A href "https://example.org"`, is now shown. The link can't be clicked
+  on the page. Before, browsers showed a broken picture in its place. **If you have such a diagram, delete the cache
+  once, and then build each of your HTML and EPUB outputs with `-a`.** Otherwise the broken picture would be used again.
+  [The cache, and building offline](https://github.com/InqiMe/sphinxext-kroki/blob/main/docs/cache-and-offline-builds.md)
+  says where the cache is. If you commit your pictures in `kroki_cache_dir`, delete only the `.svg` files that
+  sphinxext-kroki saved there, whose names are 64 letters and digits. Then build in the same way, and commit the new
+  ones.
 
 ## 0.1.0 (2026-12-27)
 
