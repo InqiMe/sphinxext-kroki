@@ -70,11 +70,22 @@ Kroki draws Mermaid diagrams on a transparent background, so the usual dark arro
 The time to wait for the server isn't a setting. Each connection attempt and each read waits at most 30 seconds. There's
 no limit on the DNS lookup or on the request as a whole.
 
+The build asks for at most 4 pictures at once. If the server is busy, fails, or gives no answer, the build tries once
+more after 2 seconds. It waits longer when the server asks for that, but if the server asks for more than 30 seconds,
+the build doesn't try again.
+
 ## When a diagram can't be drawn
 
 The build stops when a directive has a mistake in it, and also when the server can't draw a diagram. The message names
 the page and the line, and what the server said follows on the next lines. `sphinx-build` then exits with status 2,
 whether or not you use `-W`. In a parallel build with `-j`, Sphinx may call it a parallel build error.
+
+If the server refuses several diagrams, the build names them together before it stops, so you can correct them in one
+go. In an HTML build, a diagram inside the directive of an extension, such as `todo` or `ifconfig`, is drawn later than
+the others, so perhaps only the next build names it.
+
+The build asks for no more pictures and stops when the second try gets no answer either, or finds the server still
+busy. It also stops when the server asks for too long a wait, or when a picture can't be saved.
 
 A warning wouldn't be enough. Under `-W`, Sphinx would keep what it had already read, and the next build would pass
 without the diagram.

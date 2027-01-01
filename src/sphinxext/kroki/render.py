@@ -78,7 +78,7 @@ def render(
     the diagram source. A file under its final name is always complete, because it is written to a
     unique temporary file first, synced, and then renamed into place.
 
-    If the server is busy or gives no complete answer, the request is sent once more after
+    If the server is busy, fails, or gives no complete answer, the request is sent once more after
     :data:`RETRY_WAIT` seconds, or later if the server asks for it.
 
     Args:

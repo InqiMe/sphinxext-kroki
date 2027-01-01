@@ -29,7 +29,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
         A dictionary with the extension's version, its environment version, and whether it is
         safe for parallel reading and writing.
     """
-    from sphinxext.kroki import directive, images, picture
+    from sphinxext.kroki import directive, drawing, images, picture
 
     app.add_config_value("kroki_url", "https://kroki.io", "env", types=str)
     # Sphinx compares a value's exact type with these, and Path() makes a PosixPath or a WindowsPath.
@@ -42,6 +42,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.add_node(picture.picture_source, html=(picture.visit_picture_source, None))
     app.connect("config-inited", images.check_settings)
     app.add_transform(directive.CheckOptionBlocks)
+    app.connect("builder-inited", drawing.draw_before_writing)
     app.connect("doctree-resolved", images.place_diagrams)
     return {
         "version": __version__,

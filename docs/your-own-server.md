@@ -24,6 +24,9 @@ This one container draws PlantUML, Graphviz and many other types. Mermaid, BPMN,
 another container beside it, and Kroki's [install guide](https://docs.kroki.io/kroki/setup/install/) says how to start
 them.
 
+Your own server gets up to 4 requests at once from a build, as kroki.io does, and there is no setting for that. How much
+time it saves depends on how many pictures the server can draw at the same time.
+
 ## Which servers to trust
 
 The server decides what is in each picture, and an SVG file can contain scripts. They don't run when the picture is

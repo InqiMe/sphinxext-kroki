@@ -22,12 +22,13 @@ from conftest import FENCE, KEY, PICTURE, REST_CONF, Answer, write_project
 from sphinx.errors import ConfigError
 from sphinx.testing.util import SphinxTestApp
 
+# The package has no public API beyond render(). The documented tables and numbers are checked
+# against the code's own format table, selection function and constants. A fixture sets RETRY_WAIT to
+# 0 for each test, but this name keeps the real value.
+from sphinxext.kroki.drawing import PICTURES_AT_ONCE, TIMEOUT
 from sphinxext.kroki.errors import DiagramError
-
-# The package has no public API beyond render(). The documented tables are checked against the
-# code's own format table, selection function and timeout.
 from sphinxext.kroki.formats import KROKI_FORMATS, primary_format
-from sphinxext.kroki.images import TIMEOUT
+from sphinxext.kroki.render import RETRY_WAIT
 
 ROOT = Path(__file__).parents[1]
 DOCS = sorted(f"docs/{path.name}" for path in (ROOT / "docs").glob("*.md"))
@@ -210,10 +211,19 @@ def test_the_documented_settings_match_the_code(unbuilt_app):
         assert values[name].default == ast.literal_eval(default)
 
 
-def test_the_documented_timeout_matches_the_code():
-    sentence = r"Each connection attempt and each read waits at most (\d+) seconds\."
+NUMBERS = {
+    "timeout": (r"Each connection attempt and each read waits at most (\d+) seconds\.", TIMEOUT),
+    "pictures at once": (r"The build asks for at most (\d+) pictures at once\.", PICTURES_AT_ONCE),
+    "requests to your own server": (r"gets up to (\d+) requests at once", PICTURES_AT_ONCE),
+    "wait in a build": (r"the build tries once more after (\d+) seconds\.", RETRY_WAIT),
+    "longest wait": (r"if the server asks for more than (\d+) seconds, the build", TIMEOUT),
+    "wait in render()": (r"`render\(\)` tries once more after (\d+) seconds,", RETRY_WAIT),
+}
 
-    assert re.findall(sentence, PROSE) == [f"{TIMEOUT:g}"]
+
+@pytest.mark.parametrize(("sentence", "constant"), NUMBERS.values(), ids=NUMBERS.keys())
+def test_the_documented_numbers_match_the_code(sentence, constant):
+    assert re.findall(sentence, PROSE) == [f"{constant:g}"]
 
 
 def test_the_documented_offline_example_fills_its_cache_directory(build, kroki, tmp_path):

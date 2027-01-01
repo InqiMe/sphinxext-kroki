@@ -10,6 +10,11 @@
   says where the cache is. If you commit your pictures in `kroki_cache_dir`, delete only the `.svg` files that
   sphinxext-kroki saved there, whose names are 64 letters and digits. Then build in the same way, and commit the new
   ones.
+- A build with several new pictures is faster, because up to four are drawn at once. How much you gain depends on the
+  server.
+- If the server is busy, fails, or doesn't answer, the build tries once more before it stops. `render()` does the same,
+  so a call to it can take longer than before.
+- When the server refuses several diagrams, the build names them together and not only the first.
 
 ## 0.1.0 (2026-12-27)
 

@@ -6,7 +6,6 @@ import http.server
 import re
 import textwrap
 import threading
-import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from email.message import Message
@@ -41,6 +40,9 @@ class Answer:
     # A Content-Length that differs from the length of the body cuts the body off.
     content_length: int | None = None
     delay: float = 0.0  # The server waits this many seconds before it answers.
+    # Before that, the server waits until this many requests have been open together, or 10 seconds.
+    # A delay alone is too short on a busy machine, where the requests arrive one by one.
+    together: int = 1
 
 
 CUT_OFF = Answer(200, "image/svg+xml", b"<svg", content_length=100)
@@ -72,9 +74,10 @@ class FakeKroki:
         self.requests: list[Request] = []
         self.most_at_once = 0  # The largest number of requests that waited for an answer together.
         self.url = ""
+        self.closing = threading.Event()  # Once the test is over, no answer waits any longer.
         self._waiting = 0
         # The server handles each request in a thread of its own.
-        self._lock = threading.Lock()
+        self._changed = threading.Condition()
 
     def answer(self, path: str, *answers: Answer) -> None:
         """Script the answers for a path, one for each request. The last one is repeated."""
@@ -82,15 +85,17 @@ class FakeKroki:
 
     def receive(self, request: Request) -> Answer:
         """Note a request, wait as long as its answer says, and return the answer."""
-        with self._lock:
+        with self._changed:
             self.requests.append(request)
             self._waiting += 1
             self.most_at_once = max(self.most_at_once, self._waiting)
+            self._changed.notify_all()
             answer = self._next_answer(request.path)
-        time.sleep(answer.delay)
+            self._changed.wait_for(lambda: self.most_at_once >= answer.together, timeout=10)
+        self.closing.wait(answer.delay)
         # This comes before the answer is sent. The client may send its next request as soon as it
         # has the answer, and the two would count as open together.
-        with self._lock:
+        with self._changed:
             self._waiting -= 1
         return answer
 
@@ -128,6 +133,9 @@ def _handler(fake: FakeKroki) -> type[http.server.BaseHTTPRequestHandler]:
 def kroki() -> Iterator[FakeKroki]:
     fake = FakeKroki()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _handler(fake))
+    # With this, server_close() waits for the threads that still answer. One that is left when Python
+    # ends can write an error at that moment, and Python then aborts although all tests have passed.
+    server.daemon_threads = False
     # shutdown() waits for the next poll, and the default interval of 0.5 s would slow down every
     # teardown.
     thread = threading.Thread(
@@ -136,6 +144,7 @@ def kroki() -> Iterator[FakeKroki]:
     thread.start()
     fake.url = f"http://127.0.0.1:{server.server_address[1]}"
     yield fake
+    fake.closing.set()
     server.shutdown()
     server.server_close()
 
