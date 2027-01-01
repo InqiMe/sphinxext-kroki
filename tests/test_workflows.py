@@ -1,16 +1,19 @@
-"""Check six things about the GitHub workflows.
+"""Check seven things about the GitHub workflows.
 
 Every line with ``uses:`` pins an action to a commit and names its version. Every workflow asks for
 read rights at its top level, and each job has exactly the rights listed here. The ``run:`` lines of
 the check workflow are the commands in CONTRIBUTING.md, apart from the install. In the release
 workflow, ``pypi`` needs ``check``, and every download of an artifact names the ID that the build
-gave it. The job that tries the built package sets the variable that its test reads. The job that
+gave it. The text that it cuts out of the changelog has no line break within a paragraph. The job
+that tries the built package sets the variable that its test reads. The job that
 tries the oldest Sphinx installs the lower bounds in pyproject.toml and runs the tests.
 """
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -121,3 +124,23 @@ def test_the_upload_waits_for_the_check_and_takes_the_built_files():
     assert downloads
     built = {"artifact-ids": "${{ needs.build.outputs.artifact-id }}"}
     assert downloads == [built] * len(downloads)
+
+
+def test_the_text_of_a_release_has_no_line_break_within_a_paragraph(tmp_path):
+    release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    steps = yaml.safe_load(release)["jobs"]["build"]["steps"]
+    [cut] = [step["run"] for step in steps if "CHANGELOG.md" in step.get("run", "")]
+    # Until a release is named, its lines stand under "Unreleased".
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    changelog = re.sub(r"^## .*", "## 9.9.9 (2027-01-01)", changelog, count=1, flags=re.M)
+    (tmp_path / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
+
+    environment = os.environ | {"TAG": "v9.9.9"}
+    subprocess.run(["bash", "-e", "-c", cut], cwd=tmp_path, env=environment, check=True)
+
+    [section] = re.findall(r"^## 9\.9\.9 .*?\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
+    notes = (tmp_path / "notes.md").read_text(encoding="utf-8")
+    assert notes.split() == section.split()
+    # GitHub shows each line break in the text of a release. So a line that follows another one
+    # directly has to be the start of a list item.
+    assert re.findall(r"(?<=\S\n) *(?!(?:-|\d+\.) )\S.*", notes) == []

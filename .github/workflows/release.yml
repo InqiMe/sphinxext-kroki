@@ -38,8 +38,8 @@ jobs:
             exit 1
           fi
       # The versions are compared as text, since as numbers 1.1 and 1.10 are the same. The wrapped
-      # lines of a list item are joined, because GitHub may show each line break of a release's text;
-      # that is enough for a changelog without nested lists, as this one is.
+      # lines of a paragraph or a list item are joined, because GitHub shows each line break of a
+      # release's text. That is enough for a changelog without code blocks, as this one is.
       - name: Cut the version's section from the changelog
         env:
           TAG: ${{ github.ref_name }}
@@ -50,7 +50,7 @@ jobs:
               if (keep && tolower($0) ~ /unreleased/) exit 1
               next
             }
-            keep && text && /^  [^ *+-]/ { sub(/^ +/, " "); printf "%s", $0; next }
+            keep && text && NF && !/^ *([*+-]|[0-9]+\.) / { sub(/^ */, " "); printf "%s", $0; next }
             keep { printf "\n%s", $0; text = NF }
             END { print "" }
           ' CHANGELOG.md > notes.md; then
