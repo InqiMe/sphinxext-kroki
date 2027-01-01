@@ -15,7 +15,9 @@ if TYPE_CHECKING:
 class picture(nodes.General, nodes.Element):
     """This node becomes a ``<picture>`` element in HTML.
 
-    It holds a :class:`picture_source` for browsers, and an ``image`` as the fallback.
+    It holds a :class:`picture_source` for browsers, and an ``image`` as the fallback. sphinxext-book
+    recognises it by its name and by these two children in this order, so it has to change along
+    with them.
     """
 
 
