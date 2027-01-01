@@ -107,7 +107,7 @@ MYST_DIAGRAM = re.compile(
     re.M,
 )
 REST_DIAGRAM = re.compile(
-    r"^\.\. kroki:: (?P<type>[a-z0-9]+)\n(?: +:[^\n]*\n)*\n(?P<source>(?:(?: +[^\n]*)?\n)*)```$",
+    r"^\.\. kroki:: (?P<type>[a-z0-9]+)\n(?: +:[^\n]*\n)*\n(?P<source>(?:(?: [^\n]*)?\n)*)```$",
     re.M,
 )
 IMAGE = re.compile(rf"^!\[[^\]]*\]\((?:{re.escape(RAW)}|\.\./)(?P<image>[^)]+)\)$", re.M)
