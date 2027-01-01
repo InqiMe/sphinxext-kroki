@@ -55,8 +55,17 @@ def code_blocks(info: str) -> list[str]:
 
 
 PYTHON = code_blocks("python")
-CONF = 'project = "documentation"\n' + "".join(b for b in PYTHON if not b.startswith("from "))
-"""This conf.py holds every line that the documentation tells a user to put there."""
+CONF = "".join(
+    [
+        'project = "documentation"\n',
+        *(b for b in PYTHON if not b.startswith("from ")),
+        'extensions.append("myst_parser")\n',
+    ]
+)
+"""This conf.py holds every line that the documentation tells a user to put there.
+
+The README asks for myst_parser in a sentence, because only pages in Markdown need it.
+"""
 [RENDER_EXAMPLE] = [b for b in PYTHON if b.startswith("from ")]
 
 # The MyST examples sit inside four-backtick blocks, so that the pages show their fences.
@@ -432,11 +441,12 @@ def test_the_documented_fallback_rule_matches_the_code(build, tmp_path, diagram_
             build(srcdir, **setting)
 
 
-def test_the_documented_install_commands_name_the_package():
+def test_the_documented_install_commands_name_the_right_packages():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
     commands = re.findall(r"(?:pip install|uv add) ([^\s`]+)", DOCUMENTATION)
-    assert commands == [project["project"]["name"]] * 2
+    # Pages in Markdown need the last one.
+    assert commands == [project["project"]["name"]] * 2 + ["myst-parser"]
 
 
 def test_the_documented_requirements_match_pyproject():

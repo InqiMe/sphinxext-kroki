@@ -72,7 +72,7 @@ With sphinxext-kroki, you gain this:
 - HTML pages contain finished pictures. They need no JavaScript, and your readers' browsers don't have to load Mermaid
   from another server.
 - The PDF gets its pictures without mermaid-cli.
-- You can commit the pictures and still keep the Mermaid text in the page, as
+- You can commit the pictures and still keep the Mermaid text in your source files, as
   [Building offline](cache-and-offline-builds.md#building-offline) shows. sphinxcontrib-mermaid saves its pictures only
   in the build's output.
 - A mistake in a diagram stops the build. When the browser does the drawing, you only see it in the finished page.
@@ -82,8 +82,12 @@ And you lose this:
 - The text of each diagram goes to the Kroki server, which is the public one unless you
   [run your own](your-own-server.md). sphinxcontrib-mermaid doesn't send it anywhere.
 - Readers can't zoom into a diagram or open it in full screen, and its colours don't change with a dark page.
+- Readers can no longer search the page for the words in a diagram, or select and copy them, because it is a picture.
 - In the PDF, a Mermaid diagram is a PNG. mermaid-cli makes a PDF of it, which can stay sharp at any size.
 - There is no `autoclasstree`, which draws the inheritance of your Python classes.
+- Settings such as `mermaid_config` in `conf.py` no longer do anything, and nothing warns you. Put a theme into the
+  source of each diagram.
+- Links that you set with `click` can't be clicked.
 - sphinxcontrib-mermaid runs on Python 3.10 or later, and names no version of Sphinx.
 
 In your pages, `.. mermaid::` becomes `.. kroki:: mermaid`, and in Markdown, `{mermaid}` becomes `{kroki} mermaid`. Put a
@@ -92,5 +96,5 @@ above, and `:zoom:` goes away. A `:title:` or `:config:` can go to the top of th
 `config:` between two lines of `---`.
 
 Both packages can be in `extensions` at the same time, so you can change one diagram after the other. Take out
-`"sphinxcontrib.mermaid"` only when no `.. mermaid::` is left, because the build doesn't stop at a directive that Sphinx
-doesn't know.
+`"sphinxcontrib.mermaid"` only when no `.. mermaid::`, no `{mermaid}` and no `mermaid` code block that
+`myst_fence_as_directive` turns into one is left, because the build doesn't stop at a directive that Sphinx doesn't know.

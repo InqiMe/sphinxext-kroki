@@ -43,7 +43,7 @@ the server at all, which is handy for a CI job without a network.
 - If a picture is missing, the build still asks the server for it and saves it in the directory. If it can't reach the
   server, it stops and names the diagram's page and line.
 - To have the pictures drawn anew, delete the old ones and build with `-a`. The directory may hold files of your own, so
-  delete only those whose names are 64 letters and digits.
+  delete only those whose names are 64 letters and digits, with an ending such as `.svg`.
 
 ### Never asking a server
 
