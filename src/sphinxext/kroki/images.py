@@ -23,6 +23,9 @@ _FALLBACK_FORMATS = ("png", "jpeg")
 def check_settings(app: Sphinx, config: Config) -> None:
     """Refuse a ``kroki_url`` or ``kroki_html_fallback_formats`` that cannot work.
 
+    An empty ``kroki_url``, which is what ``-D kroki_url=`` gives, becomes ``None``. Either value
+    means that the build asks no server.
+
     Sphinx calls this at ``config-inited``.
 
     Args:
@@ -35,12 +38,16 @@ def check_settings(app: Sphinx, config: Config) -> None:
             or a format Kroki does not offer for that type. SVG is never a fallback, because it is
             always the primary format in HTML builders.
     """
-    address = urlsplit(config.kroki_url)
-    if address.scheme not in ("http", "https") or not address.netloc:
-        message = (
-            f"kroki_url must be an http or https address with a host, not {config.kroki_url!r}."
-        )
-        raise ConfigError(message)
+    if config.kroki_url == "":
+        config.kroki_url = None
+    if config.kroki_url is not None:
+        address = urlsplit(config.kroki_url)
+        if address.scheme not in ("http", "https") or not address.netloc:
+            message = (
+                "kroki_url must be an http or https address with a host, or None "
+                f"(-D kroki_url= on the command line), not {config.kroki_url!r}."
+            )
+            raise ConfigError(message)
     for diagram_type, output_format in config.kroki_html_fallback_formats.items():
         if diagram_type not in KROKI_FORMATS:
             message = (

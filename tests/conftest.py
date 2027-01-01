@@ -111,7 +111,9 @@ def _handler(fake: FakeKroki) -> type[http.server.BaseHTTPRequestHandler]:
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_POST(self) -> None:
             body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
-            answer = fake.receive(Request(self.path, self.headers, body))
+            # The path comes from the request line, because self.path turns a leading "//" into "/".
+            path = self.requestline.split()[1]
+            answer = fake.receive(Request(path, self.headers, body))
             self.send_response(answer.status)
             self.send_header("Content-Type", answer.content_type)
             length = (

@@ -31,7 +31,9 @@ def setup(app: Sphinx) -> dict[str, Any]:
     """
     from sphinxext.kroki import directive, drawing, images, picture
 
-    app.add_config_value("kroki_url", "https://kroki.io", "env", types=str)
+    # Another address changes no page, since it isn't part of a picture's file name.
+    url_types = frozenset({str, type(None)})
+    app.add_config_value("kroki_url", "https://kroki.io", "", types=url_types)
     # Sphinx compares a value's exact type with these, and Path() makes a PosixPath or a WindowsPath.
     path_types = frozenset({str, PosixPath, WindowsPath, type(None)})
     app.add_config_value("kroki_cache_dir", None, "html", types=path_types)

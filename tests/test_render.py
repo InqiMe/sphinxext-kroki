@@ -60,14 +60,37 @@ def test_a_hit_makes_no_request(kroki, tmp_path):
     assert len(kroki.requests) == 1
 
 
-def test_a_trailing_slash_on_the_server_keeps_the_key(kroki, tmp_path):
-    assert run(kroki, tmp_path) == run(kroki, tmp_path, server=kroki.url + "/")
+# People commit these files, so another name would break their builds. The digests were worked out
+# with sha256sum from {"format":"svg","source":"<the source>","type":"graphviz"} in UTF-8.
+PROMISED_NAMES = {
+    "digraph { a -> b }": "c23810debaefcb438cc0d579ced90790d0253a7beab7091c4b1cef1125d2b579.svg",
+    "digraph { ü -> b }": "8440bf0f6b277e07a2c5a5241d74bdd6354223ab5ada4cd0cca0c2f4ebcea223.svg",
+}
+
+
+@pytest.mark.parametrize(("source", "name"), PROMISED_NAMES.items(), ids=["ASCII", "other letters"])
+def test_the_file_name_of_a_picture_is_a_promise(kroki, tmp_path, source, name):
+    assert run(kroki, tmp_path, source=source).name == name
+
+
+ADDRESSES = [
+    ("trailing slash", "/", "/graphviz/svg"),
+    ("path prefix", "/kroki", "/kroki/graphviz/svg"),
+]
+
+
+@pytest.mark.parametrize(
+    ("suffix", "path"), [row[1:] for row in ADDRESSES], ids=[row[0] for row in ADDRESSES]
+)
+def test_the_request_goes_below_the_address(kroki, tmp_path, suffix, path):
+    run(kroki, tmp_path, server=kroki.url + suffix)
+
+    assert [request.path for request in kroki.requests] == [path]
 
 
 def test_each_part_of_the_request_changes_the_key(kroki, tmp_path):
     paths = [
         run(kroki, tmp_path),
-        run(kroki, tmp_path, server=kroki.url + "/kroki"),
         run(kroki, tmp_path, diagram_type="dot"),
         run(kroki, tmp_path, output_format="png"),
         run(kroki, tmp_path, source="digraph { b -> a }"),
@@ -75,8 +98,17 @@ def test_each_part_of_the_request_changes_the_key(kroki, tmp_path):
 
     # Compare the stems, because the extension alone would keep two paths apart even if the format
     # were left out of the key.
-    assert len({path.stem for path in paths}) == 5
-    assert kroki.requests[1].path == "/kroki/graphviz/svg"
+    assert len({path.stem for path in paths}) == 4
+
+
+def test_without_a_server_only_a_kept_picture_is_returned(kroki, tmp_path):
+    with pytest.raises(RenderError) as caught:
+        run(kroki, tmp_path, server=None)
+
+    assert str(caught.value) == "the picture is not in the cache, and there is no server to draw it"
+    kept = run(kroki, tmp_path)
+    assert run(kroki, tmp_path, server=None) == kept
+    assert len(kroki.requests) == 1
 
 
 MERMAID_ERROR = (

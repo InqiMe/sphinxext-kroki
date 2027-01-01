@@ -3,7 +3,8 @@
 The pictures of a site are drawn right before Sphinx writes its pages. If all pages go into one file,
 such as a PDF, they are drawn when Sphinx has put it together. A picture is never asked for earlier
 than that, since the server may be a public one, and a diagram that readers don't get may be a
-secret.
+secret. When ``kroki_url`` is ``None``, no server is asked, and each missing picture is named at
+the moment when it would be drawn.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from sphinxext.kroki.directive import diagram
 from sphinxext.kroki.errors import DiagramError, diagram_error
 from sphinxext.kroki.formats import primary_format
 from sphinxext.kroki.render import (
+    _NO_SERVER,
     CacheWriteError,
     RenderError,
     _ServerUnavailableError,
@@ -42,6 +44,11 @@ Sphinx 9.2.
 
 PICTURES_AT_ONCE = 4
 """The build asks the server for at most this many pictures at the same time."""
+
+_HOW_TO_DRAW = (
+    "Build once with the address of your Kroki server, for example with -D kroki_url=<address>, "
+    "and keep the pictures."
+)
 
 
 class _Picture(NamedTuple):
@@ -90,7 +97,8 @@ def _is_sure_to_be_shown(app: Sphinx, node: diagram) -> bool:
     """Tell whether a page still holds this diagram when Sphinx writes it.
 
     Before the writing, a page also holds what readers never get. Any other diagram is drawn with
-    its page, when Sphinx and the extensions have taken that out.
+    its page, when Sphinx and the extensions have taken that out. This can't see an extension that
+    takes an ordinary docutils node out of a page later.
     """
     ancestor = node.parent
     while ancestor is not None:
@@ -137,7 +145,6 @@ def picture_file(app: Sphinx, node: diagram, output_format: str) -> Path:
         node["diagram_type"],
         output_format,
         node["diagram_source"],
-        server=app.config.kroki_url,
         cache_dir=cache_dir(app),
     )
 
@@ -163,7 +170,8 @@ def draw_missing(app: Sphinx, nodes: Iterable[diagram]) -> None:
     Raises:
         DiagramError: If any picture can't be drawn. Its message names the page and line of every
             diagram that the server refused. If errors ended the drawing, the first of them in the
-            order of the diagrams follows.
+            order of the diagrams follows. When ``kroki_url`` is ``None``, it names every diagram
+            that lacks a picture, and its last line says how to draw them.
     """
     missing = []
     for node in nodes:
@@ -173,7 +181,11 @@ def draw_missing(app: Sphinx, nodes: Iterable[diagram]) -> None:
                 missing.append(_Picture(node, output_format, path))
     if not missing:
         return
-    errors = _draw(app, list({picture.path: picture for picture in missing}.values()))
+    offline = app.config.kroki_url is None
+    if offline:
+        errors = {picture.path: RenderError(_NO_SERVER) for picture in missing}
+    else:
+        errors = _draw(app, list({picture.path: picture for picture in missing}.values()))
     failed = [(picture, errors[picture.path]) for picture in missing if picture.path in errors]
     if not failed:
         return
@@ -189,6 +201,8 @@ def draw_missing(app: Sphinx, nodes: Iterable[diagram]) -> None:
         refused.setdefault(mistake, (picture, error))
     reported = [*refused.values(), *ending[:1]]
     messages = [str(_render_failure(app, picture, error)) for picture, error in reported]
+    if offline:
+        messages.append(_HOW_TO_DRAW)
     raise DiagramError("\n".join(messages)) from reported[0][1]
 
 
@@ -271,7 +285,18 @@ def _ends_the_drawing(error: Exception) -> bool:
 
 
 def _render_failure(app: Sphinx, picture: _Picture, error: RenderError) -> DiagramError:
-    what = f"the {picture.node['diagram_type']} diagram as {picture.output_format}"
+    diagram_type = picture.node["diagram_type"]
+    if app.config.kroki_url is None:
+        # The message names the directory as conf.py writes it.
+        directory = app.config.kroki_cache_dir
+        if directory is None:
+            directory = cache_dir(app)
+        text = (
+            f"The {picture.output_format} picture of this {diagram_type} diagram isn't in "
+            f"{directory}, and kroki_url = None keeps the build offline."
+        )
+        return failure(app, picture.node, text)
+    what = f"the {diagram_type} diagram as {picture.output_format}"
     if isinstance(error, CacheWriteError):
         return failure(app, picture.node, f"Cannot render {what}: {error}")
     text = f"Kroki at {app.config.kroki_url} could not render {what}: {error}"

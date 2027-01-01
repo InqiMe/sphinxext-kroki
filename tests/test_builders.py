@@ -276,6 +276,46 @@ def test_a_committed_cache_directory_builds_offline(build, kroki, tmp_path):
     assert {p.name for p in (second.outdir / "_images").iterdir()} == images
 
 
+def test_two_servers_share_a_picture(build, make_app, kroki, tmp_path):
+    srcdir = write_project(tmp_path / "src", REST_CONF, {"index.rst": ONE_DIAGRAM})
+    build(srcdir, kroki_url=f"{kroki.url}/first")
+    app = make_app(srcdir, kroki_url=f"{kroki.url}/second")
+
+    app.build(force_all=True)
+
+    assert [request.path for request in kroki.requests] == ["/first/mermaid/svg"]
+    # Nor does Sphinx read the pages again for the new address.
+    assert "config changed" not in app.status.getvalue()
+
+
+# Each row has a line for conf.py and the flags of sphinx-build.
+OFFLINE_SWITCHES = {
+    "None in conf.py": ("kroki_url = None\n", []),
+    "-D kroki_url= over an address": ('kroki_url = "{url}"\n', ["-D", "kroki_url="]),
+}
+
+
+@pytest.mark.parametrize(("line", "flags"), OFFLINE_SWITCHES.values(), ids=OFFLINE_SWITCHES.keys())
+def test_an_offline_build_uses_the_kept_pictures(build, kroki, tmp_path, line, flags):
+    conf = REST_CONF + 'kroki_cache_dir = "diagrams"\n' + line.format(url=kroki.url)
+    srcdir = write_project(tmp_path / "src", conf, {"index.rst": TWO_DIAGRAMS})
+    build(srcdir)  # This app's address overrides the one in conf.py.
+    kroki.requests.clear()
+
+    # -W turns any warning into a failure, such as Sphinx's warning about the setting's type.
+    command = [sys.executable, "-m", "sphinx", "-q", "-W", "-b", "html", *flags]
+    result = subprocess.run(
+        [*command, str(srcdir), str(tmp_path / "out")], capture_output=True, text=True
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert kroki.requests == []
+    kept = sorted(path.read_bytes() for path in (srcdir / "diagrams").iterdir())
+    assert len(kept) == 2
+    images = (tmp_path / "out" / "_images").iterdir()
+    assert sorted(path.read_bytes() for path in images) == kept
+
+
 # conf.py is in project/ and the pages are in project/src/, so the configuration directory is not
 # the source directory. Each row gives a value for conf.py, and the place below tmp_path where the
 # cache should land.
@@ -416,7 +456,8 @@ INVALID = [
     (
         "no scheme",
         {"kroki_url": "kroki.io"},
-        "kroki_url must be an http or https address with a host",
+        "kroki_url must be an http or https address with a host, or None "
+        "(-D kroki_url= on the command line), not 'kroki.io'.",
     ),
     (
         "ftp",

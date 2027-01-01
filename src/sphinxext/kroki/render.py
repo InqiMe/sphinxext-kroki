@@ -1,4 +1,4 @@
-"""Render one diagram through Kroki, with an atomic cache keyed by the request.
+"""Render one diagram through Kroki, with an atomic cache keyed by the diagram.
 
 This module needs only the standard library. Sphinx reaches it through the extension, and any
 other program may call :func:`render` itself.
@@ -28,6 +28,7 @@ RETRY_WAIT = 2.0
 """The seconds before the second try, unless the server asks for a longer wait."""
 
 _ERROR_TEXT_LIMIT = 2000
+_NO_SERVER = "the picture is not in the cache, and there is no server to draw it"
 
 
 class RenderError(Exception):
@@ -68,15 +69,16 @@ def render(
     output_format: str,
     source: str,
     *,
-    server: str,
+    server: str | None,
     cache_dir: Path,
     timeout: float,
 ) -> Path:
     """Return the file of a diagram rendered by Kroki, rendering it only on a cache miss.
 
-    The cache key is the SHA-256 of the server's address, the diagram type, the output format and
-    the diagram source. A file under its final name is always complete, because it is written to a
-    unique temporary file first, synced, and then renamed into place.
+    The cache key is the SHA-256 of the diagram type, the output format and the diagram source. The
+    server's address isn't part of it, so a picture that one server drew is returned for any other
+    address too. A file under its final name is always complete, because it is written to a unique
+    temporary file first, synced, and then renamed into place.
 
     If the server is busy, fails, or gives no complete answer, the request is sent once more after
     :data:`RETRY_WAIT` seconds, or later if the server asks for it.
@@ -86,6 +88,7 @@ def render(
         output_format: One of ``svg``, ``png``, ``pdf`` and ``jpeg``.
         source: The diagram source.
         server: The Kroki server's address, such as ``https://kroki.io``, with an optional path.
+            With ``None``, no server is asked, and only a picture that is in the cache is returned.
         cache_dir: The cache directory, which is created if it is missing.
         timeout: Seconds to wait for the connection and for each read. If the server asks to wait
             longer than this before the second try, there is none.
@@ -95,7 +98,8 @@ def render(
 
     Raises:
         ValueError: If ``output_format`` is not one of the four output formats.
-        RenderError: If Kroki cannot be reached or answers anything but the file.
+        RenderError: If Kroki cannot be reached or answers anything but the file, or if the
+            picture is missing and ``server`` is ``None``.
         CacheWriteError: If the cache file cannot be written. It is a ``RenderError`` too.
     """
     try:
@@ -104,9 +108,11 @@ def render(
         known = ", ".join(MIME_TYPES)
         message = f"unknown output format {output_format!r}; expected one of {known}"
         raise ValueError(message) from None
-    target = cache_file(diagram_type, output_format, source, server=server, cache_dir=cache_dir)
+    target = cache_file(diagram_type, output_format, source, cache_dir=cache_dir)
     if target.is_file():
         return target
+    if server is None:
+        raise RenderError(_NO_SERVER)
     url = f"{server.rstrip('/')}/{diagram_type}/{output_format}"
     body = _fetch(url, source, mime_type, timeout)
     if output_format == "svg":
@@ -115,16 +121,9 @@ def render(
     return target
 
 
-def cache_file(
-    diagram_type: str, output_format: str, source: str, *, server: str, cache_dir: Path
-) -> Path:
+def cache_file(diagram_type: str, output_format: str, source: str, *, cache_dir: Path) -> Path:
     """Return the path where :func:`render` keeps this picture, whether or not it is there."""
-    request = {
-        "format": output_format,
-        "server": server.rstrip("/"),
-        "source": source,
-        "type": diagram_type,
-    }
+    request = {"format": output_format, "source": source, "type": diagram_type}
     encoded = json.dumps(request, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     # The surrogatepass handler lets a lone surrogate in the source through here. It must reach
     # the request, which refuses it.

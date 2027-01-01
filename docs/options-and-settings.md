@@ -63,7 +63,7 @@ Kroki draws Mermaid diagrams on a transparent background, so the usual dark arro
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `kroki_url` | `"https://kroki.io"` | the address of [the Kroki server](your-own-server.md): `http` or `https`, a host, and an optional path prefix |
+| `kroki_url` | `"https://kroki.io"` | the address of [the Kroki server](your-own-server.md): `http` or `https`, a host, and an optional path prefix. With `None` or an empty string, [the build never asks a server](cache-and-offline-builds.md#never-asking-a-server) |
 | `kroki_cache_dir` | `None` | the directory for [the cached images](cache-and-offline-builds.md), as a string or a `Path` |
 | `kroki_html_fallback_formats` | `{}` | a second format for HTML pages, per diagram type, for [exporting them](formats-and-export.md#exporting-to-docx-odt-or-pdf) |
 
@@ -83,6 +83,9 @@ whether or not you use `-W`. In a parallel build with `-j`, Sphinx may call it a
 If the server refuses several diagrams, the build names them together before it stops, so you can correct them in one
 go. In an HTML build, a diagram inside the directive of an extension, such as `todo` or `ifconfig`, is drawn later than
 the others, so perhaps only the next build names it.
+
+With `kroki_url = None`, the build also stops when a picture is missing. It names the missing pictures together in the
+same way, and its last line says how to draw them.
 
 The build asks for no more pictures and stops when the second try gets no answer either, or finds the server still
 busy. It also stops when the server asks for too long a wait, or when a picture can't be saved.

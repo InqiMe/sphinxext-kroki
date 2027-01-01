@@ -18,6 +18,7 @@ import pytest
 from conftest import CUT_OFF, FILES, REST_CONF, Answer, write_project
 
 from sphinxext.kroki.errors import DiagramError
+from sphinxext.kroki.render import render
 
 SLOW_SVG = Answer(200, *FILES["svg"], delay=0.2, together=4)
 SLOW_PNG = Answer(200, *FILES["png"], delay=0.2, together=4)
@@ -193,6 +194,73 @@ def test_one_mistake_is_named_once(
     assert str(caught.value).count("could not render") == 1
     assert app.warning.getvalue().count("could not render") == 1
     assert len(kroki.requests) == requests
+
+
+OFFLINE_PAGES = site(
+    kroki_directive("graph TD; A-->B"),
+    kroki_directive("graph TD; kept") + kroki_directive("graph TD; C-->D"),
+    kroki_directive("graph TD; E-->F"),
+)
+# Each row has the builder, the settings, the format of the one kept picture, and the place and
+# format of each missing one.
+OFFLINE = {
+    "html": (
+        "html",
+        {"kroki_url": None},
+        "svg",
+        [("p01.rst:4", "svg"), ("p02.rst:9", "svg"), ("p03.rst:4", "svg")],
+    ),
+    # The empty string is what -D kroki_url= gives.
+    "latex, with a directory of its own": (
+        "latex",
+        {"kroki_url": "", "kroki_cache_dir": "diagrams"},
+        "png",
+        [("p01.rst:4", "png"), ("p02.rst:9", "png"), ("p03.rst:4", "png")],
+    ),
+    "html with a PNG fallback": (
+        "html",
+        {"kroki_url": None, "kroki_cache_dir": "diagrams", **FALLBACK},
+        "svg",
+        [("p01.rst:4", "svg"), ("p02.rst:4", "png"), ("p02.rst:9", "svg"), ("p03.rst:4", "svg")],
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("builder", "settings", "kept", "missing"), OFFLINE.values(), ids=OFFLINE.keys()
+)
+def test_an_offline_build_names_each_missing_picture(
+    make_app, kroki, tmp_path, builder, settings, kept, missing
+):
+    srcdir = write_project(tmp_path / "src", REST_CONF, OFFLINE_PAGES)
+    app = make_app(srcdir, builder, **settings)
+    written = settings.get("kroki_cache_dir")
+    cache = app.doctreedir / "kroki" if written is None else srcdir / written
+    render("mermaid", kept, "graph TD; kept", server=kroki.url, cache_dir=cache, timeout=5)
+    kroki.requests.clear()
+
+    with pytest.raises(DiagramError) as caught:
+        app.build()
+
+    directory = cache if written is None else written
+    failures = [
+        (
+            f"{place}:",
+            f"The {output_format} picture of this mermaid diagram isn't in {directory}, "
+            "and kroki_url = None keeps the build offline.",
+        )
+        for place, output_format in missing
+    ]
+    last_line = (
+        "Build once with the address of your Kroki server, for example with "
+        "-D kroki_url=<address>, and keep the pictures."
+    )
+    lines = [f"{place} {text}" for place, text in failures]
+    assert str(caught.value) == "\n".join([*lines, last_line])
+    logged = "".join(f"{place} ERROR: {text}\n" for place, text in failures)
+    assert logged in re.sub(r"\x1b\[[\d;]*m", "", app.warning.getvalue())  # Sphinx logs in colour.
+    assert kroki.requests == []
+    assert "drawing diagrams... " not in app.status.getvalue()
 
 
 def test_the_error_that_ends_the_drawing_is_named_last(build, kroki, tmp_path):
